@@ -25,10 +25,13 @@ import { MONTHS_SHORT } from "@/lib/domain/constants-ext";
 import type { Client, DeliveryError, Justification, Settings } from "@/lib/types";
 import { cn, nf, pct, plural } from "@/lib/utils";
 import { JustificationDialog } from "./justification";
+import { Trimester, quarterLabel, quarterStarts } from "./trimestre";
+import { errorSignature, parseKpiFile } from "@/lib/domain/quarter";
 
 interface Props {
   tab: string;
   period?: string;
+  quarter?: string;
   errors: DeliveryError[];
   volumes: Record<string, number>;
   justifs: Justification[];
@@ -50,7 +53,9 @@ export function ErrorsView(p: Props) {
   const period = p.period || periods.ms[0] || String(new Date().getFullYear());
   const inPeriod = (d: string) => period === "all" || d.startsWith(period);
   const label = period === "all" ? "toute la période" : period.length === 4 ? period : `${MONTHS[Number(period.slice(5)) - 1]} ${period.slice(0, 4)}`;
-  const q = (o: Record<string, string>) => "/erreurs?" + new URLSearchParams({ p: period, ...o }).toString();
+  const qs = quarterStarts(periods.ms);
+  const quarter = p.quarter || qs.def;
+  const q = (o: Record<string, string>) => "/erreurs?" + new URLSearchParams({ p: period, ...(p.quarter ? { q: p.quarter } : {}), ...o }).toString();
 
   return (
     <>
@@ -79,11 +84,24 @@ export function ErrorsView(p: Props) {
         active={p.tab}
         tabs={[
           { key: "dash", label: "Tableau de bord", href: q({ tab: "dash" }) },
+          { key: "trim", label: "KPI du trimestre", href: q({ tab: "trim" }) },
           { key: "list", label: "Détail des erreurs", href: q({ tab: "list" }) },
           ...(canEdit ? [{ key: "import", label: "Import et volumes", href: q({ tab: "import" }) }] : []),
         ]}
       />
-      {p.tab !== "import" && (
+      {p.tab === "trim" && (
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-muted">Trimestre :</span>
+          <select value={quarter} onChange={(e) => (window.location.href = q({ tab: "trim", q: e.target.value }))} className="field h-9 min-h-0 w-auto pr-8 text-sm">
+            {qs.starts.map((m) => (
+              <option key={m} value={m}>
+                {quarterLabel(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {p.tab !== "import" && p.tab !== "trim" && (
         <div className="mb-5 flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-muted">Période :</span>
           <select
@@ -106,6 +124,7 @@ export function ErrorsView(p: Props) {
         </div>
       )}
       {p.tab === "dash" && <Dashboard {...p} inPeriod={inPeriod} label={label} />}
+      {p.tab === "trim" && <Trimester errors={p.errors} volumes={p.volumes} start={quarter} />}
       {p.tab === "list" && <List {...p} inPeriod={inPeriod} onEdit={ed.edit} />}
       {p.tab === "import" && canEdit && <ImportTab {...p} />}
       <EntityForm
@@ -323,11 +342,40 @@ function ImportTab({ volumes, errors }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
-  const [preview, setPreview] = useState<{ rows: ImportedError[]; volumes: Record<string, number>; name: string } | null>(null);
+  const [preview, setPreview] = useState<{ rows: ImportedError[]; volumes: Record<string, number>; name: string; json?: { skipped: number; diff: Record<string, number> } } | null>(null);
+  const [replaceVol, setReplaceVol] = useState(false);
   const [pending, start] = useTransition();
   const known = new Set(errors.map((e) => e.import_key));
 
+  /** Fichier JSON des KPI : n'ajoute que les erreurs absentes de la base (même date, client, type, quantité, préparateur, chauffeur). */
+  const readJson = async (f: File) => {
+    try {
+      const { rows, volumes: vols } = parseKpiFile(JSON.parse(await f.text()));
+      const inDb = new Map<string, number>();
+      errors.forEach((e) => inDb.set(errorSignature(e), (inDb.get(errorSignature(e)) || 0) + 1));
+      const fresh = rows.filter((r) => {
+        const s = errorSignature(r);
+        const n = inDb.get(s) || 0;
+        if (n > 0) return void inDb.set(s, n - 1), false;
+        return true;
+      });
+      const add: Record<string, number> = {};
+      const diff: Record<string, number> = {};
+      for (const [d, n] of Object.entries(vols)) {
+        if (volumes[d] == null) add[d] = n;
+        else if (volumes[d] !== n) diff[d] = n;
+      }
+      const keys = errorKeys(fresh);
+      setReplaceVol(false);
+      setPreview({ rows: fresh.map((r, i) => ({ ...r, import_key: keys[i] })), volumes: add, name: f.name, json: { skipped: rows.length - fresh.length, diff } });
+    } catch (e) {
+      console.error(e);
+      toast.error(e instanceof Error && /Fichier inattendu/.test(e.message) ? e.message : "Lecture impossible : ce n'est pas le fichier JSON des KPI d'erreurs.");
+    }
+  };
+
   const read = async (f: File) => {
+    if (/\.json$/i.test(f.name)) return readJson(f);
     try {
       const XLSX = await import("xlsx");
       const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: "array", cellDates: true });
@@ -375,7 +423,9 @@ function ImportTab({ volumes, errors }: Props) {
   const save = () =>
     start(async () => {
       if (!preview) return;
-      const res = await importErrors(preview.rows, preview.volumes, preview.name);
+      const vols = preview.json && replaceVol ? { ...preview.volumes, ...preview.json.diff } : preview.volumes;
+      if (!preview.rows.length && !Object.keys(vols).length) return void (toast.info("Rien de nouveau à enregistrer : tout est déjà dans l'Espace Expédition."), setPreview(null));
+      const res = await importErrors(preview.rows, vols, preview.name);
       if (!res.ok) return void toast.error(res.error);
       toast.success(`${res.data!.errors} erreurs importées, ${plural(res.data!.clients, "nouveau client", "nouveaux clients")}, ${plural(res.data!.volumes, "jour")} de volumes`);
       setPreview(null);
@@ -386,7 +436,7 @@ function ImportTab({ volumes, errors }: Props) {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Card>
-        <CardHeader title="Importer le fichier de suivi" subtitle="Suivi_Erreurs.xlsx : onglets mois et onglet « Activité »" />
+        <CardHeader title="Importer le fichier de suivi" subtitle="Suivi_Erreurs.xlsx (onglets mois et « Activité ») ou fichier JSON des KPI d'erreurs" />
         <div className="grid gap-4 px-5 pb-5">
           <motion.button
             type="button"
@@ -406,10 +456,29 @@ function ImportTab({ volumes, errors }: Props) {
             <span className="font-semibold">Glissez le fichier ici ou cliquez pour le choisir</span>
             <span className="text-sm text-muted">Les lignes déjà importées sont mises à jour, sans doublon. Les nouveaux clients sont créés automatiquement.</span>
           </motion.button>
-          <input ref={input} type="file" accept=".xlsx,.xls" hidden onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
+          <input ref={input} type="file" accept=".xlsx,.xls,.json" hidden onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
           {preview && (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-2xl border border-line bg-surface-2/50 p-4">
               <p className="font-semibold">{preview.name}</p>
+              {preview.json ? (
+                <ul className="mt-2 grid gap-1 text-sm">
+                  <li>
+                    <b className="text-ok">{plural(preview.rows.length, "erreur nouvelle", "erreurs nouvelles")}</b>, {preview.json.skipped} déjà dans l&apos;Espace Expédition (ignorées)
+                  </li>
+                  <li>
+                    <b>{plural(Object.keys(preview.volumes).length, "jour")}</b> de BL à ajouter
+                  </li>
+                  {Object.keys(preview.json.diff).length > 0 && (
+                    <li>
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={replaceVol} onChange={(e) => setReplaceVol(e.target.checked)} />
+                        Remplacer {plural(Object.keys(preview.json.diff).length, "jour")} dont le nombre de BL diffère ({Object.entries(preview.json.diff).slice(0, 3).map(([d, n]) => `${fmtDate(d).slice(0, 5)} : ${volumes[d]} → ${n}`).join(", ")}
+                        {Object.keys(preview.json.diff).length > 3 ? "…" : ""})
+                      </label>
+                    </li>
+                  )}
+                </ul>
+              ) : (
               <ul className="mt-2 grid gap-1 text-sm">
                 <li>
                   <b>{preview.rows.length}</b> lignes lues, dont <b className="text-ok">{newCount} nouvelles</b> et {preview.rows.length - newCount} déjà connues
@@ -418,6 +487,7 @@ function ImportTab({ volumes, errors }: Props) {
                   <b>{Object.keys(preview.volumes).length}</b> jours de volumes livrés (onglet Activité)
                 </li>
               </ul>
+              )}
               <div className="mt-3 flex gap-2">
                 <Button onClick={save} loading={pending}>
                   Enregistrer l&apos;import
