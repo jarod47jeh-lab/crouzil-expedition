@@ -2,7 +2,7 @@
    Lancer : node --test src/lib/domain/quarter.test.ts */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { errorCost, errorSignature, parseKpiFile, per1000, quarterKpi, quarterRange, type QuarterError } from "./quarter.ts";
+import { errorCost, errorSignature, parseKpiFile, per1000, quarterKpi, quarterRange, rangeKpi, type QuarterError } from "./quarter.ts";
 
 const e = (date: string, error_type: string, extra: Partial<QuarterError> = {}): QuarterError => ({ date, client_name: "CLIENT A", error_type, origin: "Intégration Préparateur", ...extra });
 
@@ -63,4 +63,15 @@ test("lecture du fichier JSON et signature", () => {
   assert.equal(f.rows[0].client_name, "CLIENT A");
   assert.equal(errorSignature(f.rows[0]), errorSignature({ date: "2026-09-15", client_name: "client a", error_type: "manquant", qty: 1, picker: "p1", driver: null }));
   assert.throws(() => parseKpiFile({} as never));
+});
+
+test("un mois dans un trimestre garde ses derniers BL (fenêtre imposée)", () => {
+  const volumes = { "2026-10-27": 100, "2026-10-30": 100, "2026-11-03": 100 };
+  const errors = [e("2026-10-27", "Manquant"), e("2026-11-03", "Manquant")];
+  const q = quarterKpi(errors, volumes, "2026-09");
+  const seul = rangeKpi(errors, volumes, "2026-10-01", "2026-10-31");
+  const dansTrimestre = rangeKpi(errors, volumes, "2026-10-01", "2026-10-31", q.window);
+  assert.equal(seul.bl, 100); // s'arrête à la dernière erreur d'octobre (27/10)
+  assert.equal(dansTrimestre.bl, 200); // le 30/10 compte : des erreurs sont saisies après
+  assert.equal(dansTrimestre.rateGlobal, 5);
 });
