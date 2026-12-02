@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { loadTeamExport } from "@/lib/actions/exports";
 import { buildCongesWorkbook, customPeriod, monthPeriod, yearPeriod, type CongesExportData } from "@/lib/exports/conges";
 import { buildTeamWorkbook } from "@/lib/exports/team";
+import { buildErrorsWorkbook, type ErrorsExportData } from "@/lib/exports/errors";
 import { downloadWorkbook, type ExportKind } from "@/lib/exports/workbook";
 import { MONTHS } from "@/lib/domain/dates";
 import { downloadCongesPdf } from "@/lib/exports/conges-pdf";
@@ -76,6 +77,68 @@ export function TeamExportButton({ label = "Exporter" }: { label?: string }) {
             <li>• État des dotations, besoins de commande par taille, historique, catalogue</li>
           </ul>
           <Formats busy={busy} onPick={(k) => k !== "pdf" && go(k)} />
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+/** Export « Erreurs de livraison » : période affichée, trimestre, année ou période libre */
+export function ErrorsExportButton({ periods, ...data }: Omit<ErrorsExportData, "from" | "to" | "label"> & { periods: { key: string; label: string; from: string; to: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<Format | null>(null);
+  const [mode, setMode] = useState(periods[0]?.key || "libre");
+  const [a, setA] = useState(periods[0]?.from || "");
+  const [b, setB] = useState(periods[0]?.to || "");
+  const go = async (kind: Format) => {
+    if (kind === "pdf") return;
+    const p = periods.find((x) => x.key === mode);
+    const from = p ? p.from : a;
+    const to = p ? p.to : b;
+    if (!from || !to || from > to) return void toast.error("Choisissez une période valide.");
+    const label = p ? p.label : `du ${from.split("-").reverse().join("/")} au ${to.split("-").reverse().join("/")}`;
+    setBusy(kind);
+    try {
+      await downloadWorkbook(`erreurs-livraison-${from}_${to}`, buildErrorsWorkbook({ ...data, from, to, label }), kind);
+      toast.success("Export prêt", { description: "Le fichier est dans vos téléchargements." });
+      setOpen(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Export impossible");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const opt = (k: string, l: string) => (
+    <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={mode === k} className={cn("rounded-full border px-3 py-1.5 text-sm font-semibold", mode === k ? "border-brand bg-brand text-brand-ink" : "border-line hover:border-brand/50")}>
+      {l}
+    </button>
+  );
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <Download className="h-4 w-4" /> Exporter
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Exporter les erreurs de livraison" subtitle="Excel ou CSV, avec les indicateurs de la période" wide>
+        <div className="grid gap-4">
+          <div>
+            <p className="mb-1.5 text-[13px] font-semibold">Période</p>
+            <div className="flex flex-wrap gap-1.5">
+              {periods.map((p) => opt(p.key, p.label))}
+              {opt("libre", "Autre période")}
+            </div>
+            {mode === "libre" && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                Du <input type="date" value={a} onChange={(e) => setA(e.target.value)} className="field h-9 min-h-0 w-auto" aria-label="Début de la période" />
+                au <input type="date" value={b} onChange={(e) => setB(e.target.value)} className="field h-9 min-h-0 w-auto" aria-label="Fin de la période" />
+              </div>
+            )}
+          </div>
+          <ul className="grid gap-1 text-sm text-muted">
+            <li>• <b className="text-ink">Indicateurs</b> : BL, erreurs, taux global et imputable pour 1000 BL, conformité, coût estimé, limites et hypothèses de coût</li>
+            <li>• Par mois et par semaine, répartitions (types, origines, préparateurs, chauffeurs, clients, tournées), coût par type</li>
+            <li>• Détail de chaque erreur (imputable, dans le taux, coût estimé, justification) et BL par jour</li>
+          </ul>
+          <Formats busy={busy} onPick={go} />
         </div>
       </Dialog>
     </>

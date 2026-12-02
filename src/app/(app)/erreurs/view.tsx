@@ -26,7 +26,8 @@ import type { Client, DeliveryError, Justification, Settings } from "@/lib/types
 import { cn, nf, pct, plural } from "@/lib/utils";
 import { JustificationDialog } from "./justification";
 import { Trimester, quarterLabel, quarterStarts } from "./trimestre";
-import { errorSignature, parseKpiFile } from "@/lib/domain/quarter";
+import { errorSignature, parseKpiFile, quarterRange } from "@/lib/domain/quarter";
+import { ErrorsExportButton } from "@/components/app/export-buttons";
 
 interface Props {
   tab: string;
@@ -55,6 +56,19 @@ export function ErrorsView(p: Props) {
   const label = period === "all" ? "toute la période" : period.length === 4 ? period : `${MONTHS[Number(period.slice(5)) - 1]} ${period.slice(0, 4)}`;
   const qs = quarterStarts(periods.ms);
   const quarter = p.quarter || qs.def;
+  const exportPeriods = useMemo(() => {
+    const all = [...p.errors.map((e) => e.date), ...Object.keys(p.volumes)].sort();
+    const range = (x: string) =>
+      x === "all" ? { from: all[0] || "2000-01-01", to: all.at(-1) || iso(new Date()) } : x.length === 4 ? { from: `${x}-01-01`, to: `${x}-12-31` } : { from: `${x}-01`, to: iso(new Date(Number(x.slice(0, 4)), Number(x.slice(5)), 0)) };
+    const year = quarter.slice(0, 4);
+    const list = [
+      { key: "trim", label: `Trimestre ${quarterLabel(quarter).toLowerCase()}`, ...quarterRange(quarter) },
+      { key: "vue", label: period === "all" ? "Toute la période" : period.length === 4 ? `Année ${period}` : `${MONTHS[Number(period.slice(5)) - 1]} ${period.slice(0, 4)}`, ...range(period) },
+      { key: "an", label: `Année ${year}`, ...range(year) },
+      { key: "all", label: "Toute la période", ...range("all") },
+    ];
+    return list.filter((x, i) => list.findIndex((y) => y.from === x.from && y.to === x.to) === i);
+  }, [p.errors, p.volumes, period, quarter]);
   const q = (o: Record<string, string>) => "/erreurs?" + new URLSearchParams({ p: period, ...(p.quarter ? { q: p.quarter } : {}), ...o }).toString();
 
   return (
@@ -65,6 +79,7 @@ export function ErrorsView(p: Props) {
         subtitle={p.lastImport ? `Dernier import : ${p.lastImport.source}, le ${fmtDateTime(p.lastImport.updated_at)}` : "Relevé et suivi des litiges et erreurs de tournée"}
         actions={
           <>
+            <ErrorsExportButton errors={p.errors} volumes={p.volumes} justifs={p.justifs} target={Number(p.settings.conformity_target)} periods={exportPeriods} />
             <CanWrite module="erreurs">
             <Link href={q({ tab: "import" })}>
               <Button variant="outline">

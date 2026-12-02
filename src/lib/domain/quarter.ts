@@ -115,6 +115,11 @@ export interface QuarterKpi {
 
 export function quarterKpi(all: QuarterError[], volumes: Record<string, number>, startMonth: string): QuarterKpi {
   const { from, to } = quarterRange(startMonth);
+  return rangeKpi(all, volumes, from, to);
+}
+
+/** Mêmes KPI sur une période libre (bornes incluses, « AAAA-MM-JJ »). */
+export function rangeKpi(all: QuarterError[], volumes: Record<string, number>, from: string, to: string): QuarterKpi {
   const inQ = (d: string) => d >= from && d <= to;
   const errs = all.filter((e) => inQ(e.date));
   const blDays = Object.keys(volumes).filter((d) => inQ(d) && volumes[d] > 0).sort();
