@@ -48,9 +48,9 @@ test("sans BL connu, pas de taux", () => {
 });
 
 test("coût estimé d'une erreur", () => {
-  assert.equal(errorCost(e("2026-09-15", "Manquant")), 45 / 60 * 25 + 25); // main-d'œuvre + livraison complémentaire
-  assert.equal(errorCost(e("2026-09-15", "Casse", { qty: 2, packaging: "Fût 30L" })), 30 / 60 * 25 + 2 * 90);
-  assert.equal(errorCost(e("2026-09-15", "Erreur produit (mauvais article)", { qty: 10, packaging: "Carton" })), 25 + 25 + 10 * 30 * 0.1);
+  assert.equal(errorCost(e("2026-09-15", "Manquant")), 45 / 60 * 15 + 25); // main-d'œuvre + livraison complémentaire
+  assert.equal(errorCost(e("2026-09-15", "Casse", { qty: 2, packaging: "Fût 30L" })), 30 / 60 * 15 + 2 * 90);
+  assert.equal(errorCost(e("2026-09-15", "Erreur produit (mauvais article)", { qty: 10, packaging: "Carton" })), 15 + 25 + 10 * 30 * 0.1);
 });
 
 test("lecture du fichier JSON et signature", () => {

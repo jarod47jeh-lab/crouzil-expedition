@@ -26,7 +26,7 @@ export const NON_IMPUTABLE_TYPES = ["Erreur de commande client", "Inconnu"];
 
 /** Hypothèses de coût : estimation indicative, pas un coût comptable. */
 export const COST = {
-  hourly: 25, // coût horaire chargé, €
+  hourly: 15, // coût horaire, € (validé : 15 €/h)
   extraDelivery: 25, // livraison complémentaire, €
   extraDeliveryTypes: ["Manquant", "Erreur produit (mauvais article)"],
   minutes: {
