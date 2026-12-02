@@ -65,7 +65,7 @@ export function buildErrorsWorkbook({ errors, volumes, justifs, from, to, label,
     const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
     const a = `${m}-01` < from ? from : `${m}-01`;
     const b = `${m}-${last}` > to ? to : `${m}-${last}`;
-    const x = rangeKpi(errors, volumes, a, b);
+    const x = rangeKpi(errors, volumes, a, b, k.window);
     if (!x.errors && !x.bl) continue;
     months.push([`${MOIS[d.getMonth()]} ${d.getFullYear()}`, x.bl, x.errors, x.imputables, x.rateGlobal, x.rateImputable, conf(x.rateGlobal), x.cost]);
   }

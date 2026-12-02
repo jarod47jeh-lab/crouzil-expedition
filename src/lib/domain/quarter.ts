@@ -118,14 +118,20 @@ export function quarterKpi(all: QuarterError[], volumes: Record<string, number>,
   return rangeKpi(all, volumes, from, to);
 }
 
-/** Mêmes KPI sur une période libre (bornes incluses, « AAAA-MM-JJ »). */
-export function rangeKpi(all: QuarterError[], volumes: Record<string, number>, from: string, to: string): QuarterKpi {
+/** Mêmes KPI sur une période libre (bornes incluses, « AAAA-MM-JJ »).
+    `within` impose la fenêtre couverte d'une période plus large (un mois dans un trimestre, par exemple) :
+    sans elle, un mois s'arrêterait à sa propre dernière erreur et perdrait ses derniers BL. */
+export function rangeKpi(all: QuarterError[], volumes: Record<string, number>, from: string, to: string, within?: { from: string; to: string } | null): QuarterKpi {
   const inQ = (d: string) => d >= from && d <= to;
   const errs = all.filter((e) => inQ(e.date));
   const blDays = Object.keys(volumes).filter((d) => inQ(d) && volumes[d] > 0).sort();
   const lastError = errs.reduce<string | null>((m, e) => (!m || e.date > m ? e.date : m), null);
 
-  const window = blDays.length && lastError && lastError >= blDays[0] ? { from: blDays[0], to: lastError } : null;
+  const clip = within && { from: within.from > from ? within.from : from, to: within.to < to ? within.to : to };
+  const window =
+    within !== undefined
+      ? clip && clip.from <= clip.to ? clip : null
+      : blDays.length && lastError && lastError >= blDays[0] ? { from: blDays[0], to: lastError } : null;
   const inW = (d: string) => !!window && d >= window.from && d <= window.to;
   const rows = errs.filter((e) => inW(e.date));
   const days = blDays.filter(inW);
