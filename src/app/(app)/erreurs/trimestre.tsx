@@ -159,7 +159,7 @@ export function Trimester({ errors, volumes, start }: { errors: DeliveryError[];
 
       <p className="text-xs text-muted">
         Taux imputable : hors « Erreur de commande client » et « Inconnu ». Coût estimé : main-d&apos;œuvre au temps moyen par type (25 €/h chargé), livraison complémentaire
-        de 25 € pour un manquant ou un mauvais article, marchandise perdue selon le conditionnement. C'est une estimation indicative, pour donner une photographie chiffrée : ce n'est pas un coût comptable.
+        de 25 € pour un manquant ou un mauvais article, marchandise perdue selon le conditionnement. C&apos;est une estimation indicative, pour donner une photographie chiffrée : ce n&apos;est pas un coût comptable.
       </p>
     </div>
   );
