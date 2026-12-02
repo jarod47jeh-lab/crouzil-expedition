@@ -3,7 +3,7 @@
    - le taux ne porte que sur la fenêtre « couverte » : du premier jour où le nombre de BL est connu
      jusqu'à la dernière erreur saisie (au-delà, des BL sans erreur saisie feraient baisser le taux à tort) ;
    - taux imputable : hors « Erreur de commande client » et « Inconnu » (sans cause) ;
-   - coût : estimation sur hypothèses à valider (main-d'œuvre, livraison complémentaire, marchandise perdue).
+   - coût : estimation indicative, une photographie chiffrée (main-d'œuvre, livraison complémentaire, marchandise perdue).
    Sans dépendance : testable avec node --test src/lib/domain/quarter.test.ts */
 
 export interface QuarterError {
@@ -24,7 +24,7 @@ export const IMPUTABLE_TARGET = 15;
 /** Types qui ne relèvent pas du dépôt : comptés dans le taux global, pas dans le taux imputable. */
 export const NON_IMPUTABLE_TYPES = ["Erreur de commande client", "Inconnu"];
 
-/** Hypothèses de coût, à valider avec la direction. */
+/** Hypothèses de coût : estimation indicative, pas un coût comptable. */
 export const COST = {
   hourly: 25, // coût horaire chargé, €
   extraDelivery: 25, // livraison complémentaire, €
@@ -155,7 +155,7 @@ export function rangeKpi(all: QuarterError[], volumes: Record<string, number>, f
     if (window.to < to) limits.push(`Aucune erreur saisie après le ${fr(window.to)} : le taux s'arrête à cette date`);
     if (before.length) limits.push(`Pas de BL avant le ${fr(window.from)} : ${before.length} erreur${before.length > 1 ? "s" : ""} hors taux`);
   }
-  limits.push("Coût : estimation sur hypothèses à valider");
+  limits.push("Coût : estimation indicative, pour donner une photographie chiffrée");
 
   return {
     from,
