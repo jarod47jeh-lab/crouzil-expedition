@@ -48,7 +48,7 @@ export function Trimester({ errors, volumes, start }: { errors: DeliveryError[];
       `Taux imputable : ${pm(k.rateImputable)} BL (objectif proposé ${IMPUTABLE_TARGET} ‰)`,
       `Principales causes : ${k.by.type.slice(0, 3).map((t) => `${t.k} (${t.v})`).join(", ")}`,
       `Origine n°1 : ${k.by.origin[0] ? `${k.by.origin[0].k} (${k.by.origin[0].v} sur ${k.errors})` : "–"}`,
-      `Coût estimé : ${nf(k.cost)} € (hypothèses à valider)`,
+      `Coût estimé : ${nf(k.cost)} € (estimation indicative, pour donner un ordre de grandeur)`,
       ...k.limits.map((l) => `Limite : ${l}`),
     ].join("\n");
 
@@ -106,7 +106,7 @@ export function Trimester({ errors, volumes, start }: { errors: DeliveryError[];
           sub={`${k.imputables} erreurs · objectif proposé ${IMPUTABLE_TARGET} ‰`}
         />
         <Kpi index={2} label="Erreurs dans le taux" value={k.errors} sub={`dont ${k.client} commande client, ${k.unknown} sans cause${k.outside ? ` · ${k.outside} hors taux` : ""}`} />
-        <Kpi index={3} label="Coût estimé" value={k.cost} suffix=" €" sub="hypothèses à valider" />
+        <Kpi index={3} label="Coût estimé" value={k.cost} suffix=" €" sub="estimation indicative" />
       </div>
 
       <Card>
@@ -159,7 +159,7 @@ export function Trimester({ errors, volumes, start }: { errors: DeliveryError[];
 
       <p className="text-xs text-muted">
         Taux imputable : hors « Erreur de commande client » et « Inconnu ». Coût estimé : main-d&apos;œuvre au temps moyen par type (25 €/h chargé), livraison complémentaire
-        de 25 € pour un manquant ou un mauvais article, marchandise perdue selon le conditionnement. Ces hypothèses sont à valider avec la direction.
+        de 25 € pour un manquant ou un mauvais article, marchandise perdue selon le conditionnement. C&apos;est une estimation indicative, pour donner une photographie chiffrée : ce n&apos;est pas un coût comptable.
       </p>
     </div>
   );
