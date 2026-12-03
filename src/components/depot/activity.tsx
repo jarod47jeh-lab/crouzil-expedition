@@ -249,23 +249,24 @@ export default function DepotActivity({ dense = true }: { dense?: boolean }) {
   const frozen = useReducedMotion();
   const P = useMemo(
     () => ({
-      // route : voie vers l'est (z 40) et vers l'ouest (z 44)
-      east: [[-250, 40], [190, 40]] as Pt[],
-      west: [[190, 44], [-250, 44]] as Pt[],
-      // livraison : arrive par la route, entre côté est du stationnement, s'arrête, ressort
-      delivery: [[-250, 40], [104, 40], [108, 34], [108, 23, 9], [112, 30], [118, 40], [190, 40]] as Pt[],
-      liftSoft: [[30, -1, 2], [56, -1, 2]] as Pt[],
-      liftVins: [[60, -1, 2], [98, -1, 2]] as Pt[],
-      liftQuais: [[31, 9, 3], [44, 9], [58, 9, 3]] as Pt[],
-      liftVides: [[-165, 0, 2], [-120, 0], [-120, 20, 2], [-165, 20]] as Pt[],
-      liftVerres: [[-85, 10, 2], [-30, 10, 2]] as Pt[],
-      liftPatio: [[9, -20, 2], [26, -20, 2]] as Pt[],
-      walkQuais: [[32, 16, 4], [58, 16, 3]] as Pt[],
-      walkSoft: [[35.1, -3, 3], [35.1, -30, 2]] as Pt[],
-      walkVins: [[70.6, -3, 2], [70.6, -30, 3]] as Pt[],
-      walkPatio: [[10, -12, 2], [25, -12, 4]] as Pt[],
-      walkVides: [[-150, 25, 3], [-112, 25, 2]] as Pt[],
-      walkBureau: [[9, 14, 6], [-1, 10.5, 5]] as Pt[],
+      // plan V2 : allées libres relevées sur la grille (1 case = 1 m, x est, z sud)
+      // route au sud du site : voie vers l'est (z 78) et vers l'ouest (z 82)
+      east: [[-80, 78], [240, 78]] as Pt[],
+      west: [[240, 82], [-80, 82]] as Pt[],
+      // livraison : arrive par la route, remonte jusqu'aux portes de réception au sud de DEP, s'arrête, ressort
+      delivery: [[-80, 78], [50, 78], [58, 66], [61.5, 36, 9], [64, 60], [72, 78], [240, 78]] as Pt[],
+      liftSoft: [[113, 38.5, 2], [135, 38.5, 2]] as Pt[], // D02, allée transversale de la rampe
+      liftVins: [[143, 33.5, 2], [160, 33.5, 2]] as Pt[], // D03, allée transversale
+      liftQuais: [[90, 48.8, 3], [100, 48.8], [109, 48.8, 3]] as Pt[], // derrière les portes de quai
+      liftVides: [[4, 23.5, 2], [66, 23.5, 2]] as Pt[], // DEP, allée sud
+      liftVerres: [[73, 43, 2], [86, 43, 2]] as Pt[], // réception masse
+      liftPatio: [[98.5, 15.5, 2], [108.5, 15.5, 2]] as Pt[], // passage central de la cour
+      walkQuais: [[90, 47.5, 4], [109, 47.5, 3]] as Pt[],
+      walkSoft: [[114, 13.5, 3], [138, 13.5, 2]] as Pt[], // D02, allée entre deux rangées
+      walkVins: [[148.5, 5, 2], [148.5, 30, 3]] as Pt[], // D03, allée entre deux rangées
+      walkPatio: [[98.5, 17, 2], [108.5, 17, 4]] as Pt[],
+      walkVides: [[5, 25.2, 3], [60, 25.2, 2]] as Pt[],
+      walkBureau: [[80, 46.4, 6], [80, 49.2, 5]] as Pt[],
     }),
     [],
   );
