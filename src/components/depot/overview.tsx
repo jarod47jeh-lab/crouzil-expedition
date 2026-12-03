@@ -6,19 +6,19 @@ import { cn } from "@/lib/utils";
 import type { DepotSummary, ZoneId } from "./summary";
 
 export const ZONE_META: Record<ZoneId, { name: string; kick: string; icon: typeof Box; href: string }> = {
-  quais: { name: "Quais", kick: "3 rideaux de chargement", icon: Container, href: "/remontees" },
+  quais: { name: "Quais", kick: "4 portes de chargement", icon: Container, href: "/remontees" },
   parking: { name: "Véhicules", kick: "Stationnement de la flotte", icon: ParkingSquare, href: "/parc" },
-  depose: { name: "Dépose commandes", kick: "Commandes préparées", icon: Box, href: "/erreurs" },
-  soft: { name: "Soft", kick: "Racks 3 niveaux, 6 m", icon: Warehouse, href: "/journal" },
-  vins: { name: "Vins", kick: "Racks 3 niveaux, 6 m", icon: Wine, href: "/journal" },
-  sirop: { name: "Sirop", kick: "Étagères de picking", icon: Droplet, href: "/journal" },
-  alcool: { name: "Alcool", kick: "2 niveaux, 2 m max", icon: ShieldCheck, href: "/taches" },
-  futs: { name: "Fûts", kick: "Fûts pleins", icon: PackageOpen, href: "/remontees" },
-  patio: { name: "Patio", kick: "Entre fûts et soft", icon: Trees, href: "/remontees" },
-  verres: { name: "Verres et fûts", kick: "Verres et fûts", icon: GlassWater, href: "/journal" },
-  bureau: { name: "Bureau téléachat", kick: "Service Commande", icon: Building, href: "/conges" },
-  cafe: { name: "Salle café", kick: "Pause et réunions", icon: Coffee, href: "/conges" },
-  vide: { name: "Vides", kick: "Retours et vides", icon: Recycle, href: "/remontees" },
+  depose: { name: "Consolidation", kick: "Commandes préparées avant quai", icon: Box, href: "/erreurs" },
+  soft: { name: "Soft (D02)", kick: "Soft, bières, cafés · 3 pal. par alvéole", icon: Warehouse, href: "/journal" },
+  vins: { name: "Vins (D03)", kick: "Vins et BIB · 4 pal. par alvéole", icon: Wine, href: "/journal" },
+  sirop: { name: "Sirops (D03)", kick: "Racks sirops", icon: Droplet, href: "/journal" },
+  alcool: { name: "Alcool (D04)", kick: "Racks et étagères 2 m", icon: ShieldCheck, href: "/taches" },
+  futs: { name: "Fûts (D01)", kick: "Racks à fûts", icon: PackageOpen, href: "/remontees" },
+  patio: { name: "Cour · patio fûts", kick: "Entre D01 et D02", icon: Trees, href: "/remontees" },
+  verres: { name: "Réception masse", kick: "Réception en masse (D01)", icon: GlassWater, href: "/journal" },
+  bureau: { name: "Bureau télévente", kick: "Service Commande · accueil livraison", icon: Building, href: "/conges" },
+  cafe: { name: "Salle de repos – café", kick: "Pause et réunions", icon: Coffee, href: "/conges" },
+  vide: { name: "DEP · stockage de masse", kick: "Stockage de masse et vides", icon: Recycle, href: "/remontees" },
 };
 const TONE = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad" };
 
