@@ -1,4 +1,4 @@
-import type { DeliveryError } from "@/lib/types";
+import type { DeliveryError, ErrorResponsible, PersonRole, RespRole } from "@/lib/types";
 import { isDriverOrigin, isPickerOrigin } from "./constants";
 
 /** Clé stable d'une ligne du fichier Excel, pour réimporter sans créer de doublons. */
@@ -36,3 +36,71 @@ export function conformity(errors: DeliveryError[], volumes: Record<string, numb
 }
 
 export const originGroup = (o?: string | null) => (isPickerOrigin(o) ? "Préparation" : isDriverOrigin(o) ? "Livraison" : !o || o === "Inconnu" ? "Inconnu" : "Autre");
+
+// ---------------------------------------------------------------- personnes responsables
+
+/** Rôle de la personne dans l'erreur, dans l'ordre d'affichage */
+export const RESP_ROLES: Record<RespRole, { label: string; plural: string; color: string }> = {
+  preparateur: { label: "Préparateur", plural: "Préparateurs", color: "#6B4FC8" },
+  chauffeur: { label: "Chauffeur", plural: "Chauffeurs", color: "#2F6FDE" },
+  televendeur: { label: "Télévendeur", plural: "Télévendeurs", color: "#E8590C" },
+  commercial: { label: "Commercial", plural: "Commerciaux", color: "#C26A00" },
+  service_commande: { label: "Service Commande", plural: "Service Commande", color: "#1F8A43" },
+  client: { label: "Client", plural: "Clients", color: "#9A9093" },
+  autre: { label: "Autre", plural: "Autres", color: "#6F6560" },
+};
+export const RESP_ROLE_KEYS = Object.keys(RESP_ROLES) as RespRole[];
+/** Rôles tenus par un intervenant du répertoire (les autres viennent des Collaborateurs) */
+export const PERSON_ROLES: PersonRole[] = ["televendeur", "commercial", "service_commande", "client", "autre"];
+
+/** Rôle proposé par défaut selon l'origine choisie */
+export const roleOfOrigin = (o?: string | null): RespRole =>
+  /pr[ée]parateur|plan de chargement|d[ée]pose palette|film/i.test(o || "")
+    ? "preparateur"
+    : /livreur/i.test(o || "")
+      ? "chauffeur"
+      : /t[ée]l[ée]vend/i.test(o || "")
+        ? "televendeur"
+        : /commercial/i.test(o || "")
+          ? "commercial"
+          : /web|sms|papier|commande client/i.test(o || "")
+            ? "client"
+            : "autre";
+
+/** Clé d'une personne : collaborateur, intervenant, ou nom libre normalisé */
+export const personKey = (r: Pick<ErrorResponsible, "employee_id" | "person_id" | "name" | "role">) =>
+  r.employee_id ? `e:${r.employee_id}` : r.person_id ? `p:${r.person_id}` : `n:${r.role}:${r.name.trim().toLowerCase()}`;
+
+export interface PersonStat {
+  key: string;
+  name: string;
+  roles: RespRole[];
+  employeeId: string | null;
+  personId: string | null;
+  errors: number;
+  /** nombre d'erreurs par type */
+  byType: Record<string, number>;
+  last: string;
+}
+
+/** Classement de toutes les personnes responsables sur un ensemble d'erreurs (une erreur compte une fois par personne) */
+export function peopleRanking(errors: Pick<DeliveryError, "id" | "date" | "error_type">[], resp: ErrorResponsible[]): PersonStat[] {
+  const byErr = new Map(errors.map((e) => [e.id, e]));
+  const m = new Map<string, PersonStat & { ids: Set<string> }>();
+  for (const r of resp) {
+    const e = byErr.get(r.error_id);
+    if (!e) continue;
+    const k = personKey(r);
+    const s = m.get(k) || { key: k, name: r.name, roles: [], employeeId: r.employee_id, personId: r.person_id, errors: 0, byType: {}, last: "", ids: new Set<string>() };
+    if (!s.roles.includes(r.role)) s.roles.push(r.role);
+    if (!s.ids.has(e.id)) {
+      s.ids.add(e.id);
+      s.errors++;
+      const t = e.error_type || "Non précisé";
+      s.byType[t] = (s.byType[t] || 0) + 1;
+      if (e.date > s.last) s.last = e.date;
+    }
+    m.set(k, s);
+  }
+  return [...m.values()].map(({ ids: _ids, ...s }) => (void _ids, s)).sort((a, b) => b.errors - a.errors || a.name.localeCompare(b.name));
+}

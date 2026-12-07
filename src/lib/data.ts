@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type {
-  DeliveryNote, Task, EquipmentItem, EquipmentIssue, Qualification, QualificationType,
+  DeliveryNote, Task, EquipmentItem, ErrorPerson, ErrorResponsible, EquipmentIssue, Qualification, QualificationType,
   Announcement, Asset, AuditEntry, Client, DayMark, DeliveryError, Employee, FreelanceCall, JournalEntry, Justification, LeaveRequest, Member, Repair, Settings,
 } from "@/lib/types";
 
@@ -92,6 +92,16 @@ export async function getVolumes(sb?: SB) {
   sb ||= await createClient();
   const rows = await all<{ date: string; deliveries: number }>(() => sb!.from("delivery_volumes").select("date,deliveries").order("date"));
   return Object.fromEntries(rows.map((r) => [r.date, r.deliveries])) as Record<string, number>;
+}
+
+export async function getErrorResponsibles(sb?: SB) {
+  sb ||= await createClient();
+  return all<ErrorResponsible>(() => sb!.from("error_responsibles").select("id,error_id,role,employee_id,person_id,name,auto"));
+}
+
+export async function getErrorPeople(sb?: SB) {
+  sb ||= await createClient();
+  return all<ErrorPerson>(() => sb!.from("error_people").select("*").is("deleted_at", null).order("name"));
 }
 
 export async function getJustifications(sb?: SB) {

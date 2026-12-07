@@ -24,8 +24,12 @@ export default async function EmployeePage({ params, searchParams }: { params: P
     getQualifications(sb),
   ]);
   const mine = reqs.filter((r) => r.employee_id === id);
+  // erreurs dont il est responsable : lien direct (error_responsibles), sinon ancien rapprochement par le nom
+  const { data: own } = await sb.from("error_responsibles").select("error_id").eq("employee_id", id);
+  const ownIds = new Set((own || []).map((r) => r.error_id as string));
   const first = emp.name.split(" ")[0].toLowerCase();
-  const linked = errors.filter((e) => [e.picker, e.driver, e.other_resp].some((n) => n && (n.toLowerCase() === emp.name.toLowerCase() || n.toLowerCase().split(" ")[0] === first)));
+  const byName = (e: (typeof errors)[number]) => [e.picker, e.other_resp].some((n) => n && (n.toLowerCase() === emp.name.toLowerCase() || n.toLowerCase().split(" ")[0] === first));
+  const linked = errors.filter((e) => ownIds.has(e.id) || (!ownIds.size && byName(e)));
   return (
     <EmployeeDetail
       emp={emp}

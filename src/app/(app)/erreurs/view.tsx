@@ -22,9 +22,12 @@ import { ERROR_ORIGINS, ERROR_TYPES, JUSTIF_CONCLUSIONS } from "@/lib/domain/con
 import { MONTHS, fmtDate, fmtDateTime, iso, isWorkDay, parse, weekStart } from "@/lib/domain/dates";
 import { conformity, errorKeys, originGroup } from "@/lib/domain/errors";
 import { MONTHS_SHORT } from "@/lib/domain/constants-ext";
-import type { Client, DeliveryError, Justification, Settings } from "@/lib/types";
+import type { Client, DeliveryError, Employee, ErrorPerson, ErrorResponsible, Justification, Settings } from "@/lib/types";
 import { cn, nf, pct, plural } from "@/lib/utils";
+import { setErrorResponsibles } from "@/lib/actions/crud";
+import { RESP_ROLE_KEYS, RESP_ROLES, peopleRanking } from "@/lib/domain/errors";
 import { JustificationDialog } from "./justification";
+import { PeopleTab, RespChips, ResponsiblesEditor, type RespDraft } from "./responsables";
 import { Trimester, quarterLabel, quarterStarts } from "./trimestre";
 import { errorSignature, parseKpiFile, quarterRange } from "@/lib/domain/quarter";
 import { ErrorsExportButton } from "@/components/app/export-buttons";
@@ -38,6 +41,9 @@ interface Props {
   justifs: Justification[];
   settings: Settings;
   clients: Client[];
+  resp: ErrorResponsible[];
+  people: ErrorPerson[];
+  employees: Employee[];
   lastImport: { source: string; updated_at: string } | null;
 }
 
@@ -46,6 +52,24 @@ const GROUP_COLOR: Record<string, string> = { Préparation: "#6B4FC8", Livraison
 export function ErrorsView(p: Props) {
   const ed = useEditor<DeliveryError>();
   const canEdit = usePerms().write("erreurs");
+  const router = useRouter();
+  // responsables de l'erreur en cours de saisie
+  const [draft, setDraft] = useState<RespDraft[]>([]);
+  const respOf = useMemo(() => {
+    const m = new Map<string, ErrorResponsible[]>();
+    p.resp.forEach((r) => m.set(r.error_id, [...(m.get(r.error_id) || []), r]));
+    return m;
+  }, [p.resp]);
+  const openEdit = (e: DeliveryError | null) => {
+    setDraft((e ? respOf.get(e.id) || [] : []).map((r) => ({ role: r.role, employee_id: r.employee_id, person_id: r.person_id, name: r.name })));
+    if (e) ed.edit(e);
+    else ed.create();
+  };
+  const saveResp = async (id: string) => {
+    const res = await setErrorResponsibles(id, draft);
+    if (!res.ok) toast.error(`Personnes responsables non enregistrées : ${res.error}`);
+    router.refresh();
+  };
   const periods = useMemo(() => {
     const ms = [...new Set(p.errors.map((e) => e.date.slice(0, 7)).concat(Object.keys(p.volumes).map((d) => d.slice(0, 7))))].sort().reverse();
     const ys = [...new Set(ms.map((m) => m.slice(0, 4)))];
@@ -86,7 +110,7 @@ export function ErrorsView(p: Props) {
                 <Upload className="h-4 w-4" /> Importer l&apos;Excel
               </Button>
             </Link>
-            <Button onClick={ed.create}>
+            <Button onClick={() => openEdit(null)}>
               <Plus className="h-4 w-4" /> Nouvelle erreur
             </Button>
             </CanWrite>
@@ -101,6 +125,7 @@ export function ErrorsView(p: Props) {
           { key: "dash", label: "Tableau de bord", href: q({ tab: "dash" }) },
           { key: "trim", label: "KPI du trimestre", href: q({ tab: "trim" }) },
           { key: "list", label: "Détail des erreurs", href: q({ tab: "list" }) },
+          { key: "personnes", label: "Personnes", href: q({ tab: "personnes" }) },
           ...(canEdit ? [{ key: "import", label: "Import et volumes", href: q({ tab: "import" }) }] : []),
         ]}
       />
@@ -140,7 +165,8 @@ export function ErrorsView(p: Props) {
       )}
       {p.tab === "dash" && <Dashboard {...p} inPeriod={inPeriod} label={label} />}
       {p.tab === "trim" && <Trimester errors={p.errors} volumes={p.volumes} start={quarter} />}
-      {p.tab === "list" && <List {...p} inPeriod={inPeriod} onEdit={ed.edit} />}
+      {p.tab === "list" && <List {...p} inPeriod={inPeriod} onEdit={openEdit} respOf={respOf} />}
+      {p.tab === "personnes" && <PeopleTab errors={p.errors} resp={p.resp} people={p.people} inPeriod={inPeriod} label={label} />}
       {p.tab === "import" && canEdit && <ImportTab {...p} />}
       <EntityForm
         open={ed.open}
@@ -153,18 +179,18 @@ export function ErrorsView(p: Props) {
           const c = p.clients.find((x) => x.name.toUpperCase() === String(v.client_name || "").trim().toUpperCase());
           return { ...v, client_id: c?.id || null };
         }}
+        onSaved={saveResp}
+        extra={(v) => <ResponsiblesEditor value={draft} onChange={setDraft} employees={p.employees} people={p.people} origin={v.origin as string | null} />}
         fields={[
           { name: "date", label: "Date", type: "date", required: true },
           { name: "client_name", label: "Client", required: true, placeholder: "Nom du client" },
           { name: "route", label: "Tournée", placeholder: "TM10" },
-          { name: "driver", label: "Chauffeur" },
+          { name: "driver", label: "Chauffeur de la tournée" },
           { name: "error_type", label: "Type d'erreur", type: "select", required: true, options: ERROR_TYPES },
           { name: "origin", label: "Origine", type: "select", options: ERROR_ORIGINS },
           { name: "goods", label: "Marchandise", placeholder: "Vins, Bières, Café…" },
           { name: "packaging", label: "Conditionnement", placeholder: "Carton, Fût, BIB…" },
           { name: "qty", label: "Quantité", type: "number", step: "0.5" },
-          { name: "picker", label: "Préparateur" },
-          { name: "other_resp", label: "Autre responsable" },
           { name: "comment", label: "Commentaire", type: "textarea" },
         ]}
       />
@@ -173,7 +199,7 @@ export function ErrorsView(p: Props) {
 }
 
 // ---------------------------------------------------------------------
-function Dashboard({ errors, volumes, settings, inPeriod, label, justifs }: Props & { inPeriod: (d: string) => boolean; label: string }) {
+function Dashboard({ errors, volumes, settings, inPeriod, label, justifs, resp }: Props & { inPeriod: (d: string) => boolean; label: string }) {
   const target = Number(settings.conformity_target);
   const conf = conformity(errors, volumes, inPeriod);
   const rows = errors.filter((e) => inPeriod(e.date));
@@ -279,7 +305,13 @@ function Dashboard({ errors, volumes, settings, inPeriod, label, justifs }: Prop
         {[
           ["Types d'erreurs", top((e) => e.error_type), "#E8590C"],
           ["Clients les plus touchés", top((e) => e.client_name), "#CE0013"],
-          ["Par préparateur", top((e) => e.picker), "#6B4FC8"],
+          [
+            "Par personne, tous rôles",
+            peopleRanking(rows, resp)
+              .slice(0, 8)
+              .map((x) => ({ k: `${x.name.length > 20 ? x.name.slice(0, 19) + "…" : x.name} · ${RESP_ROLES[x.roles[0]].label}`, v: x.errors })),
+            "#6B4FC8",
+          ],
         ].map(([t, d, c]) => (
           <Card key={t as string}>
             <CardHeader title={t as string} />
@@ -294,7 +326,8 @@ function Dashboard({ errors, volumes, settings, inPeriod, label, justifs }: Prop
 }
 
 // ---------------------------------------------------------------------
-function List({ errors, justifs, clients, inPeriod, onEdit }: Props & { inPeriod: (d: string) => boolean; onEdit: (e: DeliveryError) => void }) {
+function List({ errors, justifs, clients, inPeriod, onEdit, respOf }: Props & { inPeriod: (d: string) => boolean; onEdit: (e: DeliveryError) => void; respOf: Map<string, ErrorResponsible[]> }) {
+  const who = (e: DeliveryError) => respOf.get(e.id) || [];
   const [j, setJ] = useState<DeliveryError | null>(null);
   const rows = errors.filter((e) => inPeriod(e.date));
   const jOf = (e: DeliveryError) => justifs.find((x) => x.error_id === e.id);
@@ -311,11 +344,18 @@ function List({ errors, justifs, clients, inPeriod, onEdit }: Props & { inPeriod
         exportName="erreurs-livraison"
         onEdit={onEdit}
         dense
-        searchText={(e) => `${e.client_name} ${e.error_type} ${e.goods} ${e.picker} ${e.driver} ${e.comment} ${e.route}`}
+        searchText={(e) => `${e.client_name} ${e.error_type} ${e.goods} ${who(e).map((r) => r.name).join(" ")} ${e.driver} ${e.comment} ${e.route}`}
         initialSort={{ key: "date", dir: "desc" }}
         filters={[
           { key: "type", label: "Type", options: [...new Set(rows.map((e) => e.error_type || ""))].filter(Boolean).sort().map((t) => [t, t]), value: (e) => e.error_type || "" },
           { key: "grp", label: "Origine", options: Object.keys(GROUP_COLOR).map((g) => [g, g]), value: (e) => originGroup(e.origin) },
+          {
+            key: "role",
+            label: "Responsable",
+            options: [["none", "Non renseigné"], ...RESP_ROLE_KEYS.map((k) => [k, RESP_ROLES[k].label] as [string, string])],
+            // une erreur peut avoir plusieurs rôles : on retient le premier pour le filtre
+            value: (e) => who(e)[0]?.role || "none",
+          },
           { key: "j", label: "Justification", options: [["À recueillir", "À recueillir"], ...Object.values(JUSTIF_CONCLUSIONS).map((c) => [c.label, c.label] as [string, string])], value: (e) => jLabel(e).label },
         ]}
         columns={[
@@ -332,7 +372,13 @@ function List({ errors, justifs, clients, inPeriod, onEdit }: Props & { inPeriod
           { key: "type", header: "Erreur", sort: (e) => e.error_type, cell: (e) => <Badge tone="warn">{e.error_type}</Badge> },
           { key: "goods", header: "Marchandise", hideOnMobile: true, sort: (e) => e.goods, exportValue: (e) => [e.qty, e.packaging, e.goods].filter(Boolean).join(" "), cell: (e) => <span className="text-muted">{[e.qty && nf(Number(e.qty), 1), e.packaging, e.goods].filter(Boolean).join(" · ")}</span> },
           { key: "origin", header: "Origine", hideOnMobile: true, sort: (e) => e.origin, cell: (e) => <span className="flex items-center gap-1.5 text-xs"><span className="h-2 w-2 rounded-full" style={{ background: GROUP_COLOR[originGroup(e.origin)] }} />{e.origin}</span> },
-          { key: "who", header: "Responsable", sort: (e) => e.picker || e.driver || e.other_resp, exportValue: (e) => [e.picker, e.driver, e.other_resp].filter(Boolean).join(", "), cell: (e) => [e.picker, e.driver, e.other_resp].filter(Boolean).join(", ") || <span className="text-muted">–</span> },
+          {
+            key: "who",
+            header: "Responsables",
+            sort: (e) => who(e)[0]?.name || "",
+            exportValue: (e) => who(e).map((r) => `${r.name} (${RESP_ROLES[r.role].label})`).join(", "),
+            cell: (e) => <RespChips list={who(e)} />,
+          },
           { key: "comment", header: "Commentaire", hideOnMobile: true, exportValue: (e) => e.comment, cell: (e) => <span className="line-clamp-2 max-w-[260px] text-xs text-muted">{e.comment}</span> },
           {
             key: "j",
