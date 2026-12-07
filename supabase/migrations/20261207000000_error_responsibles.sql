@@ -77,19 +77,30 @@ returns text language sql immutable as $$
   end;
 $$;
 
--- Collaborateur correspondant à un nom saisi : nom complet, puis prénom seul s'il est unique dans l'équipe
-create or replace function public.error_match_employee(n text, team_hint text)
+-- Nom comparable : minuscules, sans accents ni espaces superflus (« Jerome Mo » = « Jérome Mo »)
+create or replace function public.error_norm(s text)
+returns text language sql immutable as $$
+  select regexp_replace(lower(translate(trim(coalesce(s, '')), 'ÀÂÄÁÃÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝàâäáãçéèêëíìîïñóòôöõúùûüýÿ', 'AAAAACEEEEIIIINOOOOOUUUUYaaaaaceeeeiiiinooooouuuuyy')), '\s+', ' ', 'g');
+$$;
+
+-- Collaborateur correspondant à un nom saisi : nom complet, puis prénom seul s'il est unique ;
+-- d'abord dans l'équipe attendue, puis dans toutes les équipes.
 -- security definer : ne lit que l'identifiant et le nom, pour qu'un éditeur des erreurs sans le menu Équipe soit aussi reconnu
+create or replace function public.error_match_employee(n text, team_hint text)
 returns uuid language sql stable security definer set search_path = public as $$
   with c as (
-    select id, name from public.employees
-    where deleted_at is null and (team_hint is null or team = team_hint)
+    select id, team, public.error_norm(name) as nm from public.employees where deleted_at is null
   ),
-  exact as (select id from c where lower(trim(name)) = lower(trim(n))),
-  first as (select id from c where lower(split_part(trim(name), ' ', 1)) = lower(trim(n)))
+  q as (select public.error_norm(n) as v),
+  exact_team as (select id from c, q where nm = v and team = team_hint),
+  exact_any as (select id from c, q where nm = v),
+  first_team as (select id from c, q where split_part(nm, ' ', 1) = v and team = team_hint),
+  first_any as (select id from c, q where split_part(nm, ' ', 1) = v)
   select coalesce(
-    (select id from exact limit 1),
-    (select id from first where (select count(*) from first) = 1 limit 1)
+    (select id from exact_team limit 1),
+    (select id from exact_any where (select count(*) from exact_any) = 1 limit 1),
+    (select id from first_team where (select count(*) from first_team) = 1 limit 1),
+    (select id from first_any where (select count(*) from first_any) = 1 limit 1)
   );
 $$;
 
@@ -99,12 +110,12 @@ returns uuid language plpgsql security invoker set search_path = public as $$
 declare pid uuid;
 begin
   if r not in ('televendeur', 'commercial', 'service_commande', 'client', 'autre') then return null; end if;
-  select id into pid from public.error_people where deleted_at is null and role = r and lower(trim(name)) = lower(trim(n)) limit 1;
+  select id into pid from public.error_people where deleted_at is null and role = r and public.error_norm(name) = public.error_norm(n) limit 1;
   if pid is null and r in ('televendeur', 'commercial', 'service_commande') then
     insert into public.error_people (name, role) values (initcap(lower(trim(n))), r)
     on conflict do nothing returning id into pid;
     if pid is null then
-      select id into pid from public.error_people where deleted_at is null and role = r and lower(trim(name)) = lower(trim(n)) limit 1;
+      select id into pid from public.error_people where deleted_at is null and role = r and public.error_norm(name) = public.error_norm(n) limit 1;
     end if;
   end if;
   return pid;
@@ -139,12 +150,31 @@ begin
   r := public.error_role_of_origin(e.origin);
   foreach part in array regexp_split_to_array(coalesce(e.other_resp, ''), '\s*(/|,|\+|&|\set\s)\s*') loop
     if length(trim(part)) > 0 then
-      emp := case when r in ('preparateur', 'chauffeur') then public.error_match_employee(part, case r when 'preparateur' then 'prep' else 'chauf' end) end;
-      per := case when emp is null then public.error_person_for(part, r) end;
-      insert into public.error_responsibles (error_id, role, employee_id, person_id, name, auto)
-      values (eid, r, emp, per,
-              coalesce((select name from public.employees where id = emp), (select name from public.error_people where id = per), initcap(lower(trim(part)))),
-              true);
+      declare
+        rr text := r;
+        known record;
+      begin
+        emp := case when rr in ('preparateur', 'chauffeur') then public.error_match_employee(part, case rr when 'preparateur' then 'prep' else 'chauf' end) end;
+        -- origine côté dépôt mais nom inconnu des Collaborateurs (fournisseur…) : rôle « autre »
+        if emp is null and rr in ('preparateur', 'chauffeur') then rr := 'autre'; end if;
+        per := null;
+        if emp is null then
+          -- un intervenant déjà connu sous ce nom garde son rôle (commercial qui prend une commande papier…)
+          select id, role into known from public.error_people
+          where deleted_at is null and public.error_norm(name) = public.error_norm(part)
+          order by (role = rr) desc limit 1;
+          if known.id is not null then
+            per := known.id;
+            rr := known.role;
+          else
+            per := public.error_person_for(part, rr);
+          end if;
+        end if;
+        insert into public.error_responsibles (error_id, role, employee_id, person_id, name, auto)
+        values (eid, rr, emp, per,
+                coalesce((select name from public.employees where id = emp), (select name from public.error_people where id = per), initcap(lower(trim(part)))),
+                true);
+      end;
     end if;
   end loop;
 
@@ -178,7 +208,8 @@ grant execute on function public.error_derive_responsibles(uuid) to authenticate
 do $$
 declare x record;
 begin
-  for x in select id from public.delivery_errors where deleted_at is null loop
+  -- les intégrations commercial et télévendeur d'abord, pour que leurs noms soient connus du répertoire
+  for x in select id from public.delivery_errors where deleted_at is null order by (coalesce(origin, '') ilike 'Intégration%' and origin not ilike '%Préparateur%') desc, date loop
     perform public.error_derive_responsibles(x.id);
   end loop;
 end $$;
