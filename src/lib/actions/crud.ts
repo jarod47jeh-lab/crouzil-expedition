@@ -37,6 +37,7 @@ const SCHEMA: Record<string, Record<string, Kind>> = {
   qualification_types: { name: "text", category: "text", validity_months: "int", teams: "list", required: "bool", position: "int", active: "bool" },
   qualifications: { employee_id: "uuid", type_id: "uuid", obtained_on: "date", expires_on: "date", provider: "text", reference: "text", note: "text" },
   tasks: { title: "text", section: "text", notes: "text", due_date: "date", assignee: "text", position: "int" },
+  error_people: { name: "text", role: "text", note: "text", active: "bool" },
 };
 
 /** Pages à rafraîchir après une écriture sur chaque table */
@@ -51,6 +52,8 @@ const PATHS: Record<string, string[]> = {
   delivery_errors: ["/erreurs", "/clients", "/"],
   delivery_volumes: ["/erreurs", "/"],
   error_justifications: ["/erreurs"],
+  error_people: ["/erreurs"],
+  error_responsibles: ["/erreurs", "/equipe"],
   journal_entries: ["/journal", "/"],
   announcements: ["/"],
   delivery_notes: ["/remontees", "/clients", "/"],
@@ -276,6 +279,49 @@ export interface ImportedError {
   picker: string;
   other_resp: string;
   comment: string;
+}
+
+export interface ResponsibleInput {
+  role: string;
+  employee_id: string | null;
+  person_id: string | null;
+  name: string;
+}
+const RESP_ROLES = ["preparateur", "chauffeur", "televendeur", "commercial", "service_commande", "client", "autre"];
+
+/** Remplace les responsables d'une erreur par une saisie manuelle (elle ne sera plus recalculée depuis l'import).
+    Les colonnes texte picker et other_resp sont tenues à jour pour les exports et le trimestre. */
+export async function setErrorResponsibles(errorId: string, list: ResponsibleInput[]): Promise<ActionResult> {
+  const supabase = await createClient();
+  const rows = list
+    .map((r) => ({ ...r, name: String(r.name || "").trim() }))
+    .filter((r) => r.name && RESP_ROLES.includes(r.role))
+    .map((r) => ({ error_id: errorId, role: r.role, employee_id: r.employee_id || null, person_id: r.person_id || null, name: r.name.slice(0, 120), auto: false }));
+  // un nouveau nom pour un rôle hors Collaborateurs rejoint le répertoire des intervenants
+  for (const r of rows) {
+    if (r.employee_id || r.person_id || ["preparateur", "chauffeur", "client", "autre"].includes(r.role)) continue;
+    const { data: found } = await supabase.from("error_people").select("id,name").eq("role", r.role).ilike("name", r.name.replace(/[%_\\]/g, "\\$&")).is("deleted_at", null).limit(1).maybeSingle();
+    if (found) {
+      r.person_id = found.id as string;
+      r.name = found.name as string;
+      continue;
+    }
+    const { data: made, error } = await supabase.from("error_people").insert({ name: r.name, role: r.role }).select("id").single();
+    if (error) return { ok: false, error: frError(error.message) };
+    r.person_id = made.id as string;
+  }
+  const { error: e1 } = await supabase.from("error_responsibles").delete().eq("error_id", errorId);
+  if (e1) return { ok: false, error: frError(e1.message) };
+  if (rows.length) {
+    const { error: e2 } = await supabase.from("error_responsibles").insert(rows);
+    if (e2) return { ok: false, error: frError(e2.message) };
+  }
+  const picker = rows.filter((r) => r.role === "preparateur").map((r) => r.name).join(" / ");
+  const other = rows.filter((r) => r.role !== "preparateur").map((r) => r.name).join(" / ");
+  const { error: e3 } = await supabase.from("delivery_errors").update({ picker: picker || null, other_resp: other || null }).eq("id", errorId);
+  if (e3) return { ok: false, error: frError(e3.message) };
+  revalidate("error_responsibles");
+  return { ok: true };
 }
 
 /** Import du fichier Suivi_Erreurs.xlsx (lu dans le navigateur) : ajoute ou met à jour, sans doublon. */

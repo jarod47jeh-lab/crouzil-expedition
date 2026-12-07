@@ -30,6 +30,8 @@ export const TABLE_MODULE: Record<string, ModuleKey | "any"> = {
   repairs: "reparations",
   clients: "clients",
   delivery_errors: "erreurs",
+  error_people: "erreurs",
+  error_responsibles: "erreurs",
   journal_entries: "journal",
   delivery_notes: "remontees",
   tasks: "taches",

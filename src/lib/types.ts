@@ -177,6 +177,29 @@ export interface DeliveryError extends Row {
   source: string | null;
 }
 
+export type RespRole = "preparateur" | "chauffeur" | "televendeur" | "commercial" | "service_commande" | "client" | "autre";
+export type PersonRole = Exclude<RespRole, "preparateur" | "chauffeur">;
+
+/** Personne responsable d'une erreur : un collaborateur (employee_id) ou un intervenant (person_id), ou un nom seul */
+export interface ErrorResponsible {
+  id: string;
+  error_id: string;
+  role: RespRole;
+  employee_id: string | null;
+  person_id: string | null;
+  name: string;
+  /** déduit de l'import (préparateur, autre responsable, origine) ; false = saisi à la main */
+  auto: boolean;
+}
+
+/** Intervenant hors Collaborateurs (télévendeur, commercial…) : sans effet sur planning et congés */
+export interface ErrorPerson extends Row {
+  name: string;
+  role: PersonRole;
+  note: string | null;
+  active: boolean;
+}
+
 export interface Justification {
   id: string;
   error_id: string;
