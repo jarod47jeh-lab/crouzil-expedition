@@ -10,6 +10,7 @@ import {
   nextGains,
   primeOf,
   recapText,
+  rolesOf,
   roleStats,
   scoreOf,
   shiftMonth,
@@ -81,6 +82,14 @@ test("métier par défaut d'après la fiche", () => {
   assert.equal(defaultAssignment({ team: "chauf", job_title: "Aide-chauffeur" }), "ac");
   assert.equal(defaultAssignment({ team: "prep", job_title: null }), "pr");
   assert.equal(defaultAssignment({ team: "bureau", job_title: null }), "none");
+});
+
+test("deuxième métier : noté et primé dans les deux", () => {
+  assert.deepEqual(rolesOf("pr", "ac"), ["pr", "ac"]);
+  assert.deepEqual(rolesOf("pr", "pr"), ["pr"]);
+  assert.deepEqual(rolesOf("pr", null), ["pr"]);
+  assert.deepEqual(rolesOf("none", "ac"), ["ac"]);
+  assert.deepEqual(rolesOf("none", null), []);
 });
 
 test("compteurs nettoyés et mois", () => {

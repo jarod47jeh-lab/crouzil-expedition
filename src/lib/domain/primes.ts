@@ -224,6 +224,15 @@ export function defaultAssignment(e: { team: string; job_title: string | null })
   return "none";
 }
 
+/** Métiers dans lesquels la personne est notée : le principal (sauf « none »), puis le deuxième s'il est différent.
+    Avec deux métiers, elle a une saisie et une prime dans chacun. */
+export function rolesOf(primary: BonusAssignment, extra: BonusRole | null | undefined): BonusRole[] {
+  const out: BonusRole[] = [];
+  if (primary !== "none") out.push(primary);
+  if (extra && !out.includes(extra)) out.push(extra);
+  return out;
+}
+
 /** Nettoie les compteurs reçus : seulement des critères connus, entiers de 0 à 50. */
 export function cleanCounts(cfg: BonusConfig, role: BonusRole, counts: Record<string, unknown>) {
   const out: Record<string, number> = {};
