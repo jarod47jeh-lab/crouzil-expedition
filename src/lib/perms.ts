@@ -1,5 +1,5 @@
 export type Role = "admin" | "editor" | "contributor" | "reader";
-export type ModuleKey = "conges" | "reparations" | "erreurs" | "remontees" | "journal" | "taches" | "equipe" | "parc" | "clients";
+export type ModuleKey = "conges" | "reparations" | "erreurs" | "remontees" | "journal" | "taches" | "equipe" | "parc" | "clients" | "primes";
 
 export const ROLES: Record<Role, { label: string; help: string }> = {
   admin: { label: "Administrateur", help: "Tout, y compris utilisateurs, réglages, historique complet et corbeille" },
@@ -18,6 +18,7 @@ export const MODULES: { key: ModuleKey; label: string; href: string }[] = [
   { key: "equipe", label: "Équipe", href: "/equipe" },
   { key: "parc", label: "Parc et matériel", href: "/parc" },
   { key: "clients", label: "Clients", href: "/clients" },
+  { key: "primes", label: "Primes", href: "/primes" },
 ];
 
 export const ADMIN_PATHS = ["/historique", "/corbeille", "/utilisateurs", "/reglages"];
@@ -40,6 +41,8 @@ export const TABLE_MODULE: Record<string, ModuleKey | "any"> = {
   qualification_types: "equipe",
   qualifications: "equipe",
   announcements: "any",
+  bonus_people: "primes",
+  bonus_entries: "primes",
 };
 
 export interface Perms {

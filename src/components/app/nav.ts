@@ -1,7 +1,7 @@
 import type { ModuleKey } from "@/lib/perms";
 import {
   Megaphone, LayoutDashboard, CalendarCheck2, Wrench, PackageX, NotebookPen, Users, Truck, Building2, History, Trash2, ShieldCheck, Settings2,
-  ListTodo, Sun, Warehouse, UsersRound, CheckSquare, HardHat, Award, Timer, type LucideIcon,
+  ListTodo, Sun, Warehouse, UsersRound, CheckSquare, HardHat, Award, Timer, BadgeEuro, type LucideIcon,
 } from "lucide-react";
 
 export type Badge = "leaves" | "repairs" | "notes" | "tasks";
@@ -58,6 +58,7 @@ export const SPACES: Space[] = [
       { href: "/qualifications", label: "Qualifications et formations", icon: Award, module: "equipe" },
       // ouvert à tous en lecture ; seul l administrateur modifie (règles RLS)
       { href: "/temps-de-travail", label: "Temps de travail", icon: Timer },
+      { href: "/primes", label: "Primes", icon: BadgeEuro, module: "primes" },
     ],
   },
   {
