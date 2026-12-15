@@ -32,18 +32,22 @@ export async function saveBonusEntry(month: string, employeeId: string, role: Bo
   const cfg = await config(sb);
   const { error } = await sb
     .from("bonus_entries")
-    .upsert({ month, employee_id: employeeId, role, counts: cleanCounts(cfg, role, counts || {}), unjustified_absence: !!abs }, { onConflict: "month,employee_id" });
+    .upsert({ month, employee_id: employeeId, role, counts: cleanCounts(cfg, role, counts || {}), unjustified_absence: !!abs }, { onConflict: "month,employee_id,role" });
   if (error) return { ok: false, error: fr(error.message) };
   revalidatePath("/primes");
   return { ok: true };
 }
 
-export async function saveBonusRole(employeeId: string, role: BonusAssignment): Promise<Result> {
+/** Métier principal (ou « none ») et deuxième métier facultatif, noté et primé à part */
+export async function saveBonusRole(employeeId: string, role: BonusAssignment, extra: BonusRole | null): Promise<Result> {
   const refused = await writer();
   if (refused) return refused;
   if (![...BONUS_ROLES, "none"].includes(role)) return { ok: false, error: "Métier inconnu." };
+  if (extra !== null && !BONUS_ROLES.includes(extra)) return { ok: false, error: "Deuxième métier inconnu." };
   const sb = await createClient();
-  const { error } = await sb.from("bonus_people").upsert({ employee_id: employeeId, role }, { onConflict: "employee_id" });
+  const { error } = await sb
+    .from("bonus_people")
+    .upsert({ employee_id: employeeId, role, extra_role: extra && extra !== role ? extra : null }, { onConflict: "employee_id" });
   if (error) return { ok: false, error: fr(error.message) };
   revalidatePath("/primes");
   return { ok: true };

@@ -40,13 +40,18 @@ export interface BonusPerson {
   name: string;
   team: string;
   job_title: string | null;
-  /** métier pour les primes */
+  /** métier principal pour les primes */
   role: BonusAssignment;
+  /** deuxième métier, noté et primé à part */
+  extra: BonusRole | null;
+  /** métiers dans lesquels la personne est notée */
+  roles: BonusRole[];
   /** métier choisi à la main (sinon déduit de la fiche) */
   custom: boolean;
 }
 type Tab = BonusRole | "reglages";
-type Entries = Record<string, BonusEntry & { role: BonusRole }>;
+/** saisies du mois, clé « id:métier » */
+type Entries = Record<string, BonusEntry>;
 
 const eur = (n: number) => `${nf(Math.round(n))} €`;
 const monthLabel = (m: string) => `${MONTHS[+m.slice(5) - 1].toLowerCase()} ${m.slice(0, 4)}`;
@@ -85,14 +90,14 @@ export function PrimesView({ month, tab, cfg, people, entries }: { month: string
         id="primes-tabs"
         active={tab}
         tabs={[
-          ...BONUS_ROLES.map((r) => ({ key: r, label: cfg.roles[r].label, href: href(r), count: people.filter((p) => p.role === r).length })),
+          ...BONUS_ROLES.map((r) => ({ key: r, label: cfg.roles[r].label, href: href(r), count: people.filter((p) => p.roles.includes(r)).length })),
           { key: "reglages", label: "Réglages", href: href("reglages") },
         ]}
       />
       {tab === "reglages" ? (
         <Settings cfg={cfg} people={people} canEdit={canEdit} admin={perms.admin} />
       ) : (
-        <RoleBoard key={tab} month={month} role={tab} cfg={cfg} people={people.filter((p) => p.role === tab)} entries={entries} canEdit={canEdit} />
+        <RoleBoard key={tab} month={month} role={tab} cfg={cfg} people={people.filter((p) => p.roles.includes(tab))} entries={entries} canEdit={canEdit} />
       )}
     </>
   );
@@ -104,9 +109,9 @@ function RoleBoard({ month, role, cfg, people, entries, canEdit }: { month: stri
   const [local, setLocal] = useState<Record<string, BonusEntry>>(() => {
     const o: Record<string, BonusEntry> = {};
     for (const p of people) {
-      const e = entries[p.id];
-      // une saisie faite sous un autre métier ne s'applique pas à ces critères
-      if (e && e.role === role) o[p.id] = { counts: e.counts, abs: e.abs };
+      // chaque métier a sa propre saisie (et sa propre prime)
+      const e = entries[`${p.id}:${role}`];
+      if (e) o[p.id] = { counts: e.counts, abs: e.abs };
     }
     return o;
   });
@@ -183,6 +188,7 @@ function RoleBoard({ month, role, cfg, people, entries, canEdit }: { month: stri
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-medium">{r.person.name}</span>
+                    {r.person.roles.length > 1 && <Badge tone="info">2 métiers</Badge>}
                     <TierBadge tier={tierOf(cfg, r.score, r.entry.abs)} />
                   </span>
                   <span className="tabular font-medium">{eur(r.total)}</span>
@@ -216,6 +222,11 @@ function Detail({ cfg, role, r, rows, canEdit, onBump, onAbs }: { cfg: BonusConf
         <TierBadge tier={tierOf(cfg, r.score, r.entry.abs)} />
         <span className="text-sm text-muted">{nf(r.score, 1)} pts sur 100</span>
       </div>
+      {r.person.roles.length > 1 && (
+        <p className="mt-1 text-[13px] text-muted">
+          Aussi noté comme {r.person.roles.filter((x) => x !== role).map((x) => ROLE_ONE[x]).join(", ")} : remarques et prime séparées, dans l&apos;autre onglet.
+        </p>
+      )}
       <p className="tabular mt-2 text-[56px] leading-none font-medium text-brand">
         {nf(r.total)}
         <span className="ml-1 text-2xl">€</span>
@@ -340,9 +351,9 @@ function Settings({ cfg, people, canEdit, admin }: { cfg: BonusConfig; people: B
       if (!next) setD(clone(DEFAULT_BONUS_CONFIG));
       router.refresh();
     });
-  const assign = (p: BonusPerson, role: BonusAssignment) =>
+  const assign = (p: BonusPerson, role: BonusAssignment, extra: BonusRole | null) =>
     start(async () => {
-      const r = await saveBonusRole(p.id, role);
+      const r = await saveBonusRole(p.id, role, extra && extra !== role ? extra : null);
       if (!r.ok) return void toast.error(r.error);
       toast.success(`${p.name} : métier enregistré`);
       router.refresh();
@@ -426,7 +437,7 @@ function Settings({ cfg, people, canEdit, admin }: { cfg: BonusConfig; people: B
       )}
 
       <Card className="overflow-hidden">
-        <CardHeader title="Métier de chacun pour les primes" subtitle="Déduit au départ de la fiche collaborateur : équipe Préparateurs, intitulé « aide… » pour les aides-chauffeurs, sinon chauffeur-livreur." />
+        <CardHeader title="Métier de chacun pour les primes" subtitle="Déduit au départ de la fiche collaborateur : équipe Préparateurs, intitulé « aide… » pour les aides-chauffeurs, sinon chauffeur-livreur. Avec un 2e métier, la personne est notée dans les deux onglets et touche les deux primes." />
         <div className="divide-y divide-line">
           {people.map((p) => (
             <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5">
@@ -438,14 +449,24 @@ function Settings({ cfg, people, canEdit, admin }: { cfg: BonusConfig; people: B
                   {p.custom ? " · choisi à la main" : ""}
                 </p>
               </div>
-              <Select
-                className="w-52"
-                value={p.role}
-                disabled={!canEdit || pending}
-                aria-label={`Métier de ${p.name}`}
-                options={[["ch", "Chauffeur-livreur"], ["ac", "Aide-chauffeur"], ["pr", "Préparateur"], ["none", "Non concerné"]]}
-                onChange={(e) => assign(p, e.target.value as BonusAssignment)}
-              />
+              <div className="flex flex-wrap gap-2">
+                <Select
+                  className="w-48"
+                  value={p.role}
+                  disabled={!canEdit || pending}
+                  aria-label={`Métier de ${p.name}`}
+                  options={[["ch", "Chauffeur-livreur"], ["ac", "Aide-chauffeur"], ["pr", "Préparateur"], ["none", "Non concerné"]]}
+                  onChange={(e) => assign(p, e.target.value as BonusAssignment, p.extra)}
+                />
+                <Select
+                  className="w-48"
+                  value={p.extra ?? ""}
+                  disabled={!canEdit || pending}
+                  aria-label={`Deuxième métier de ${p.name}`}
+                  options={[["", "Pas de 2e métier"], ...([["ch", "+ Chauffeur-livreur"], ["ac", "+ Aide-chauffeur"], ["pr", "+ Préparateur"]] as [string, string][]).filter(([v]) => v !== p.role)]}
+                  onChange={(e) => assign(p, p.role, (e.target.value || null) as BonusRole | null)}
+                />
+              </div>
             </div>
           ))}
         </div>
