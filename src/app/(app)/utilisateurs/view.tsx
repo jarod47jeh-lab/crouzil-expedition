@@ -5,9 +5,9 @@ import {
   Copy,
   KeyRound,
   Link2,
-  MailPlus,
   Send,
   ShieldCheck,
+  UserPlus,
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
 import {
+  createMember,
   inviteLink,
   inviteMember,
   resendInvite,
@@ -140,7 +141,12 @@ export function UsersView({
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
-  const [link, setLink] = useState<{ who: string; url: string } | null>(null);
+  const [link, setLink] = useState<{
+    who: string;
+    url: string;
+    sales: boolean;
+    created?: boolean;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
   const [access, setAccess] = useState<Access>({
@@ -193,6 +199,30 @@ export function UsersView({
       setAccess({ role: "editor", modules: null });
       router.refresh();
     });
+  /** Sans e-mail : on garde le rôle choisi, pour enchaîner les comptes d'une même équipe */
+  const create = () =>
+    start(async () => {
+      const res = await createMember(
+        email,
+        name,
+        message,
+        access.role,
+        access.modules,
+      );
+      router.refresh();
+      if (!res.ok) return void toast.error(res.error);
+      toast.success("Compte créé, aucun e-mail envoyé");
+      setOpen(false);
+      setCopied(false);
+      setLink({
+        who: name.trim() || email.trim(),
+        url: res.data!.url,
+        sales: access.role === "sales",
+        created: true,
+      });
+      setEmail("");
+      setName("");
+    });
   const resend = (m: Member) =>
     start(async () => {
       const res = await resendInvite(m.id);
@@ -208,11 +238,15 @@ export function UsersView({
       const res = await inviteLink(m.id);
       if (!res.ok) return void toast.error(res.error);
       setCopied(false);
-      setLink({ who: m.full_name || m.email, url: res.data!.url });
+      setLink({
+        who: m.full_name || m.email,
+        url: res.data!.url,
+        sales: m.role === "sales",
+      });
     });
   const copy = async () => {
     if (!link) return;
-    const text = `Bonjour, ${myName} vous invite sur l'Espace Expédition (Crouzil Boissons). Activez votre accès ici (lien valable 24 h) : ${link.url}`;
+    const text = `Bonjour, ${myName} vous invite sur l'Espace Expédition (Crouzil Boissons)${link.sales ? ", pour envoyer vos remontées terrain au dépôt" : ""}. Activez votre accès ici (lien valable 24 h) : ${link.url}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -245,7 +279,7 @@ export function UsersView({
                 : "Clé SUPABASE_SERVICE_ROLE_KEY manquante sur le serveur"
             }
           >
-            <MailPlus className="h-4 w-4" /> Inviter
+            <UserPlus className="h-4 w-4" /> Ajouter
           </Button>
         }
       />
@@ -327,7 +361,7 @@ export function UsersView({
                 </Badge>
               ) : (
                 <Badge tone="warn" dot>
-                  Invitation en attente
+                  Pas encore activé
                 </Badge>
               ),
           },
@@ -354,9 +388,9 @@ export function UsersView({
                           variant="secondary"
                           onClick={() => resend(m)}
                           disabled={pending || !canInvite}
-                          title="Renvoyer l'e-mail d'invitation"
+                          title="Envoyer l'invitation par e-mail"
                         >
-                          <Send className="h-3.5 w-3.5" /> Renvoyer
+                          <Send className="h-3.5 w-3.5" /> Envoyer un e-mail
                         </Button>
                         <Button
                           size="sm"
@@ -385,24 +419,31 @@ export function UsersView({
         ]}
       />
       <p className="mt-3 text-xs text-muted">
-        « Invitation en attente » : la personne n&apos;a pas encore choisi son
-        mot de passe. « Renvoyer » envoie un nouvel e-mail ; « Copier le lien »
-        vous donne un lien à transmettre vous-même. Chaque nouveau lien remplace
-        le précédent.
+        « Pas encore activé » : la personne n&apos;a pas encore choisi son mot de
+        passe. « Envoyer un e-mail » lui envoie une invitation ; « Copier le
+        lien » vous donne un lien à transmettre vous-même. Chaque nouveau lien
+        remplace le précédent.
       </p>
 
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Inviter une personne"
-        subtitle={`Elle recevra un e-mail de la part de ${myName} pour activer son accès et choisir son mot de passe.`}
+        title="Ajouter une personne"
+        subtitle="Créez le compte sans e-mail et envoyez le lien vous-même, ou laissez l'appli envoyer l'invitation."
         footer={
           <>
             <Button variant="outline" onClick={() => setOpen(false)}>
               Annuler
             </Button>
-            <Button onClick={invite} loading={pending} disabled={!email}>
-              Envoyer l&apos;invitation
+            <Button
+              variant="outline"
+              onClick={invite}
+              disabled={!email || pending}
+            >
+              <Send className="h-4 w-4" /> Inviter par e-mail
+            </Button>
+            <Button onClick={create} loading={pending} disabled={!email}>
+              Créer sans e-mail
             </Button>
           </>
         }
@@ -465,10 +506,12 @@ export function UsersView({
       <Dialog
         open={!!link}
         onClose={() => setLink(null)}
-        title="Lien d'activation"
+        title={link?.created ? "Compte créé" : "Lien d'activation"}
         subtitle={
           link
-            ? `Pour ${link.who}, valable 24 h. Il remplace les liens envoyés précédemment.`
+            ? link.created
+              ? `Voici le lien de ${link.who}, valable 24 h. Pour l'envoyer plus tard, reprenez-en un neuf avec « Copier le lien ».`
+              : `Pour ${link.who}, valable 24 h. Il remplace les liens envoyés précédemment.`
             : ""
         }
         footer={
@@ -476,6 +519,17 @@ export function UsersView({
             <Button variant="outline" onClick={() => setLink(null)}>
               Fermer
             </Button>
+            {link?.created && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setLink(null);
+                  setOpen(true);
+                }}
+              >
+                <UserPlus className="h-4 w-4" /> Ajouter un autre
+              </Button>
+            )}
             <Button onClick={copy}>
               {copied ? (
                 <Check className="h-4 w-4" />

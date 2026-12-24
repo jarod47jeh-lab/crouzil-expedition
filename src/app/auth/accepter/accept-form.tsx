@@ -36,7 +36,7 @@ export function AcceptForm({ tokenHash, type }: { tokenHash: string; type: "invi
           <p className="mt-6 rounded-xl bg-bad/10 px-3 py-2 text-sm text-bad">Ce lien est incomplet. Rouvrez-le depuis l&apos;e-mail ou le message reçu.</p>
         )}
         <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted">
-          <ShieldCheck className="h-3.5 w-3.5" /> Accès réservé aux responsables et à la direction.
+          <ShieldCheck className="h-3.5 w-3.5" /> Accès sur invitation uniquement.
         </p>
       </motion.div>
     </div>
