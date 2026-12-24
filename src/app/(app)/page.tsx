@@ -17,11 +17,13 @@ import {
 import { addDays, iso, today } from "@/lib/domain/dates";
 import { Suspense } from "react";
 import { RefusedToast } from "@/components/app/refused-toast";
+import { refuseSales } from "@/lib/guard";
 import { HomeView } from "./home";
 
 export const metadata = { title: "Tableau de bord" };
 
 export default async function Home() {
+  await refuseSales();
   const sb = await createClient();
   const t = today();
   const to = iso(addDays(t, 30));

@@ -1,10 +1,10 @@
 import type { ModuleKey } from "@/lib/perms";
 import {
-  Megaphone, LayoutDashboard, CalendarCheck2, Wrench, PackageX, NotebookPen, Users, Truck, Building2, History, Trash2, ShieldCheck, Settings2,
+  Megaphone, Radio, LayoutDashboard, CalendarCheck2, Wrench, PackageX, NotebookPen, Users, Truck, Building2, History, Trash2, ShieldCheck, Settings2,
   ListTodo, Sun, Warehouse, UsersRound, CheckSquare, HardHat, Award, Timer, BadgeEuro, type LucideIcon,
 } from "lucide-react";
 
-export type Badge = "leaves" | "repairs" | "notes" | "tasks";
+export type Badge = "leaves" | "repairs" | "notes" | "tasks" | "field";
 export interface NavItem {
   href: string;
   label: string;
@@ -30,6 +30,7 @@ export const SPACES: Space[] = [
     short: "Livraisons",
     icon: Truck,
     items: [
+      { href: "/terrain", label: "Remontées terrain", icon: Radio, badge: "field", module: "terrain" },
       { href: "/remontees", label: "Remontées clients", icon: Megaphone, badge: "notes", module: "remontees" },
       { href: "/erreurs", label: "Erreurs et conformité", icon: PackageX, module: "erreurs" },
       { href: "/clients", label: "Clients", icon: Building2, module: "clients" },

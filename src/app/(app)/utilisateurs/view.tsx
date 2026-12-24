@@ -35,6 +35,7 @@ const ROLE_TONE: Record<Role, "violet" | "ok" | "warn" | "muted"> = {
   editor: "ok",
   contributor: "warn",
   reader: "muted",
+  sales: "warn",
 };
 
 /** Choix du rôle et des menus visibles */
@@ -85,7 +86,7 @@ function AccessFields({
           </p>
         )}
       </div>
-      {value.role !== "admin" && (
+      {value.role !== "admin" && value.role !== "sales" && (
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-sm font-semibold">Menus visibles</p>
@@ -233,7 +234,7 @@ export function UsersView({
       <PageHeader
         title="Utilisateurs"
         icon={<ShieldCheck className="h-6 w-6" />}
-        subtitle="Responsables et direction : rôle et menus visibles compte par compte"
+        subtitle="Responsables, direction et commerciaux : rôle et menus visibles compte par compte"
         actions={
           <Button
             onClick={() => setOpen(true)}
@@ -286,6 +287,7 @@ export function UsersView({
                   {ROLES[m.role as Role]?.label || m.role}
                 </Badge>
                 {m.role !== "admin" &&
+                  m.role !== "sales" &&
                   (m.modules == null ? (
                     <span className="text-xs text-muted">tous les menus</span>
                   ) : m.modules.length ? (

@@ -14,6 +14,7 @@ Accès **sur invitation**, réservé aux responsables et à la direction. Chaque
 | **Qualifications et formations** | CACES (R489, R485, R490), permis C et CE, FIMO, FCO, carte conducteur, ADR, SST, incendie, visite médicale… Catalogue modifiable (validité, équipes, obligatoire), tableau croisé par équipe avec filtres, échéances et manques (expirée, à renouveler sous 60 jours, obligatoire manquante), historique et renouvellement, reprises sur la fiche collaborateur, export Excel ou CSV avec indicateurs |
 | **Temps de travail** | Chauffeurs-livreurs, transport routier de marchandises. Contrôle d'une journée (badgeuse et tachygraphe croisés : présence, temps de service, travail d'affilée, pause requise, conduite, repos quotidien, cumuls de la semaine, heures supplémentaires indicatives), statut Conforme, À surveiller ou Non conforme, alertes avec référence et action corrective, frise horaire. Simulation de tournée minute par minute avec placement de la pause et nombre maximal de clients tenable. Règles P1 à P11 et modèles modifiables par l'administrateur seul (RLS), lecture et saisie temporaire pour tous. Tests : `npm test` |
 | **Tenues et équipements** | Tailles de chaque collaborateur (haut, pantalon, pointure, gants), catalogue EPI, tenue, matériel et accès, dotations nominatives avec émargement, restitution et renouvellement, commande groupée par taille exportable |
+| **Remontées terrain** | Les commerciaux signalent depuis leur téléphone une erreur de commande, un stock, la concurrence ou une mise à jour client : client, quelques mots ou dictée, photos, urgence. Chaque catégorie arrive à son responsable. Étapes Envoyé, Vu, En cours, Résolu, réponses et notifications dans les deux sens, alerte à la direction quand un urgent n'est pas pris en charge à temps (60 min, réglable), infos du dépôt à tous les commerciaux. L'écran commercial s'ouvre sans réseau et garde les remontées jusqu'au retour de la connexion |
 | **Primes** | Prime mensuelle des chauffeurs-livreurs, aides-chauffeurs et préparateurs, reprise de l'outil « Primes du dépôt ». Chacun démarre le mois à 100 pts ; chaque remarque saisie (+ / −) retire des points sur son critère, la prime baisse de la prime maximale du métier jusqu'au minimum au seuil (0 € en dessous ou en cas d'absence injustifiée). Paliers Or, Argent, Bronze, bonus équipe quand une part suffisante du métier atteint le score demandé, courbe de prime avec l'équipe placée dessus, gains les plus rapides, récapitulatif du mois à copier. Montants et critères modifiables par l'administrateur seul ; métier de chacun déduit de sa fiche et modifiable, avec un deuxième métier possible (notée dans les deux onglets, deux primes séparées). Tests : `npm test` |
 | **Remontées livraison** | Particularités des prochaines livraisons et récupérations remontées par les commerciaux, clients, direction, livreurs ou préparateurs : niveau (Attention / Info), client, date ou consigne permanente, tournée, provenance. Regroupées par échéance (en retard, aujourd'hui, demain…), suivi « À traiter → Pris en compte → Clos », reprises sur le tableau de bord et dans la fiche client |
 | **Présences et congés** | Équipes Responsables, Chauffeurs, Préparateurs, Service Commande et Bureau Direction. Vue du jour (statut de chacun, freelances déclenchés), planning mensuel avec saisie rapide au pinceau (ligne des dates figée au défilement ; un clic sur une case pour modifier ou supprimer la saisie, sur un jour ou une plage, ou modifier et supprimer la demande d'origine), demandes (création, validation et refus en un clic, annulation possible), soldes CP / RTT / récupération, statistiques et taux d'absentéisme. Jours fériés calculés automatiquement, alerte au-delà du seuil d'absents |
@@ -43,6 +44,7 @@ L'appli est organisée par espace métier : **Aujourd'hui**, **Livraisons** (rem
 | **Éditeur** | Crée, modifie et supprime dans ses menus |
 | **Contributeur** | Ajoute des remontées livraison (et modifie les siennes), consulte le reste de ses menus |
 | **Lecteur** | Consulte seulement |
+| **Commercial** | Remontées terrain uniquement : envoie, suit et répond. Aucun accès au reste, fermé dans la base elle-même |
 
 Pour chaque compte (hors administrateur), l'administrateur coche les menus visibles dans **Utilisateurs › Droits**. Les règles sont appliquées dans la base (RLS) : un menu masqué ne peut pas non plus être lu par un autre moyen.
 
@@ -137,6 +139,26 @@ npm run import:artifact -- ./export
 Le script peut être relancé sans risque : il met à jour ce qui existe déjà au lieu de créer des doublons. Il reprend l'équipe et les soldes, les congés, le planning, les freelances, le parc, les réparations avec leurs photos, les erreurs de livraison avec les clients et les volumes livrés, les justifications, le journal et les messages « À la une ».
 
 ---
+
+### 5. Mettre en service les remontées terrain
+
+À faire dans cet ordre :
+
+1. **Base** : exécuter `supabase/migrations/20261223000000_remontees_terrain.sql` dans Supabase (SQL Editor), avant de publier le code.
+2. **Vercel, variables d'environnement** : `npx web-push generate-vapid-keys` donne `NEXT_PUBLIC_VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY`. Ajouter `CRON_SECRET` (longue suite aléatoire). Facultatif : `RESEND_API_KEY` et `NOTIFY_EMAIL_FROM` pour l'e-mail de secours. Puis publier.
+3. **Relance automatique** : activer les extensions `pg_cron` et `pg_net` dans Supabase, puis exécuter, en remplaçant le secret :
+
+```sql
+select cron.schedule('relance-terrain', '*/5 * * * *', $$
+  select net.http_post(
+    url := 'https://crouzil-expedition.vercel.app/api/terrain/relance',
+    headers := jsonb_build_object('Authorization', 'Bearer LE_CRON_SECRET')
+  );
+$$);
+```
+
+4. **Réglages** (menu Remontées terrain) : qui reçoit quoi, quelles personnes de la direction sont prévenues. Elles doivent avoir un compte Administrateur, ou Éditeur avec le menu Remontées terrain.
+5. **Inviter** un commercial : menu Utilisateurs, rôle Commercial. Sur iPhone, il doit ajouter le site à l'écran d'accueil pour recevoir les notifications.
 
 ## Développement local
 

@@ -1,14 +1,16 @@
-export type Role = "admin" | "editor" | "contributor" | "reader";
-export type ModuleKey = "conges" | "reparations" | "erreurs" | "remontees" | "journal" | "taches" | "equipe" | "parc" | "clients" | "primes";
+export type Role = "admin" | "editor" | "contributor" | "reader" | "sales";
+export type ModuleKey = "conges" | "reparations" | "erreurs" | "remontees" | "journal" | "taches" | "equipe" | "parc" | "clients" | "primes" | "terrain";
 
 export const ROLES: Record<Role, { label: string; help: string }> = {
   admin: { label: "Administrateur", help: "Tout, y compris utilisateurs, réglages, historique complet et corbeille" },
   editor: { label: "Éditeur", help: "Crée, modifie et supprime dans ses menus" },
   contributor: { label: "Contributeur", help: "Ajoute des remontées livraison, consulte le reste de ses menus" },
   reader: { label: "Lecteur", help: "Consulte seulement" },
+  sales: { label: "Commercial", help: "Remontées terrain uniquement : envoie, suit et répond. Ne voit rien d'autre de l'appli" },
 };
 
 export const MODULES: { key: ModuleKey; label: string; href: string }[] = [
+  { key: "terrain", label: "Remontées terrain", href: "/terrain" },
   { key: "remontees", label: "Remontées livraison", href: "/remontees" },
   { key: "conges", label: "Présences et congés", href: "/conges" },
   { key: "reparations", label: "Réparations", href: "/reparations" },
@@ -51,7 +53,8 @@ export interface Perms {
 }
 
 export const isAdmin = (p: Perms) => p.role === "admin";
-export const canRead = (p: Perms, m: ModuleKey) => p.role === "admin" || p.modules == null || p.modules.includes(m);
+export const isSales = (p: Perms) => p.role === "sales";
+export const canRead = (p: Perms, m: ModuleKey) => (isSales(p) ? m === "terrain" : p.role === "admin" || p.modules == null || p.modules.includes(m));
 export const canWrite = (p: Perms, m: ModuleKey | "any") =>
   (p.role === "admin" || p.role === "editor") && (m === "any" || canRead(p, m));
 export const canContribute = (p: Perms) => canRead(p, "remontees") && p.role !== "reader";

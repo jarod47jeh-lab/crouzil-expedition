@@ -70,7 +70,7 @@ export function LoginForm({ next, error }: { next: string; error?: string }) {
             </motion.form>
           )}
         </AnimatePresence>
-        <p className="mt-6 border-t border-line pt-4 text-center text-xs text-muted">Accès sur invitation, réservé aux responsables et à la direction.</p>
+        <p className="mt-6 border-t border-line pt-4 text-center text-xs text-muted">Accès sur invitation, réservé aux équipes Crouzil.</p>
       </motion.div>
     </div>
   );
