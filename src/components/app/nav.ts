@@ -37,6 +37,16 @@ export const SPACES: Space[] = [
     ],
   },
   {
+    key: "actions",
+    title: "Actions",
+    short: "Actions",
+    icon: CheckSquare,
+    items: [
+      { href: "/taches", label: "Tâches", icon: ListTodo, badge: "tasks", module: "taches" },
+      { href: "/journal", label: "Journal de bord", icon: NotebookPen, module: "journal" },
+    ],
+  },
+  {
     key: "depot",
     title: "Dépôt",
     short: "Dépôt",
@@ -60,16 +70,6 @@ export const SPACES: Space[] = [
       // ouvert à tous en lecture ; seul l administrateur modifie (règles RLS)
       { href: "/temps-de-travail", label: "Temps de travail", icon: Timer },
       { href: "/primes", label: "Primes", icon: BadgeEuro, module: "primes" },
-    ],
-  },
-  {
-    key: "actions",
-    title: "Actions",
-    short: "Actions",
-    icon: CheckSquare,
-    items: [
-      { href: "/taches", label: "Tâches", icon: ListTodo, badge: "tasks", module: "taches" },
-      { href: "/journal", label: "Journal de bord", icon: NotebookPen, module: "journal" },
     ],
   },
 ];
