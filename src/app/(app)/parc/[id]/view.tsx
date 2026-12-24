@@ -15,6 +15,8 @@ import { ASSET_KINDS, REPAIR_OPEN } from "@/lib/domain/constants";
 import { daysBetween, parse } from "@/lib/domain/dates";
 import type { Asset, AuditEntry, Repair } from "@/lib/types";
 import { nf, plural } from "@/lib/utils";
+import type { Purchase } from "@/lib/domain/achats";
+import { LinkedPurchases } from "../../achats/shared";
 import { RepairCard } from "../../reparations/view";
 import { RepairForm } from "../../reparations/shared";
 import { ASSET_FIELDS, assetInitial } from "../fields";
@@ -23,7 +25,7 @@ import { TruckArt } from "@/components/ui/truck-art";
 
 const VehicleModel = dynamic(() => import("@/components/depot/vehicle-model"), { ssr: false });
 
-export function AssetDetail({ asset: a, repairs, audit, assets }: { asset: Asset; repairs: Repair[]; audit: AuditEntry[]; assets: Asset[] }) {
+export function AssetDetail({ asset: a, repairs, audit, assets, purchases }: { asset: Asset; repairs: Repair[]; audit: AuditEntry[]; assets: Asset[]; purchases: Purchase[] }) {
   const ed = useEditor<Asset>();
   const rep = useEditor<Repair>();
   const open = repairs.filter((r) => REPAIR_OPEN.includes(r.status));
@@ -128,7 +130,10 @@ export function AssetDetail({ asset: a, repairs, audit, assets }: { asset: Asset
             {repairs.length ? repairs.map((r, i) => <RepairCard key={r.id} r={r} i={i} />) : <Empty title="Aucune réparation enregistrée" />}
           </div>
         </Card>
-        <HistoryCardClient entries={audit} />
+        <div className="grid min-w-0 content-start gap-6">
+          <LinkedPurchases list={purchases} query={`asset=${a.id}`} />
+          <HistoryCardClient entries={audit} />
+        </div>
       </div>
       <EntityForm open={ed.open} onClose={ed.close} title={`Modifier ${a.name}`} table="assets" id={a.id} initial={assetInitial(a)} fields={ASSET_FIELDS} />
       <RepairForm open={rep.open} onClose={rep.close} row={null} assets={assets} defaultAsset={a.id} />

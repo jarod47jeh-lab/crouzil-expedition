@@ -116,6 +116,7 @@ const MODULE_KEYS = [
   "parc",
   "clients",
   "terrain",
+  "achats",
 ];
 function cleanAccess(role: string, modules: string[] | null) {
   const r = ROLE_KEYS.includes(role) ? role : "reader";

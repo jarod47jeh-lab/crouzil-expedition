@@ -2,10 +2,11 @@ import { History } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { ASSET_KINDS, LEAVE_LABEL, LEAVE_STATUS, REPAIR_STATUS, TABLE_LABELS, TEAMS } from "@/lib/domain/constants";
+import { PURCHASE_KINDS, PURCHASE_STATUS } from "@/lib/domain/achats";
 import { fmtDateTime } from "@/lib/domain/dates";
 import type { AuditEntry } from "@/lib/types";
 
-const META = new Set(["id", "created_at", "created_by", "updated_at", "updated_by", "legacy_id", "import_key"]);
+const META = new Set(["id", "created_at", "created_by", "updated_at", "updated_by", "legacy_id", "import_key", "submitted_by", "decided_by"]);
 const FIELD: Record<string, string> = {
   name: "Nom", job_title: "Fonction", team: "Équipe", freelance: "Freelance", cp_annual: "CP annuels", cp_carryover: "Report", rtt_annual: "RTT", rec_due: "Récup.",
   phone: "Téléphone", email: "E-mail", notes: "Notes", active: "Actif", type: "Type", start_date: "Début", end_date: "Fin", status: "Statut", comment: "Commentaire",
@@ -14,6 +15,8 @@ const FIELD: Record<string, string> = {
   service_due: "Entretien", insurance_due: "Assurance", assigned_to: "Affecté à", client_name: "Client", error_type: "Erreur", origin: "Origine", picker: "Préparateur",
   driver: "Chauffeur", goods: "Marchandise", qty: "Quantité", body: "Texte", entry_date: "Date", deleted_at: "Corbeille", date: "Date", deliveries: "Livraisons",
   max_abs: "Seuil absents", max_abs_prep: "Seuil préparateurs", conformity_target: "Objectif conformité", conclusion: "Appréciation",
+  title: "Objet", reason: "Motif", amount: "Montant", needed_by: "Souhaité pour le", submitted_at: "Envoyée le", submitted_by_name: "Envoyée par", decided_at: "Réponse le",
+  decided_by_name: "Réponse de", decision_note: "Réponse", approved_amount: "Montant accepté", final_amount: "Montant réglé", closed_on: "Clôture", asset_id: "Véhicule ou matériel lié", repair_id: "Réparation liée",
 };
 const ACTION = {
   create: { label: "Création", tone: "ok" as const },
@@ -32,6 +35,10 @@ function pretty(table: string, field: string, v: unknown) {
   if (field === "status" && table === "leave_requests") return LEAVE_STATUS[k as keyof typeof LEAVE_STATUS]?.label ?? show(v);
   if (field === "type" && (table === "leave_requests" || table === "day_marks")) return LEAVE_LABEL[k as keyof typeof LEAVE_LABEL] ?? (k === "PRES" ? "Présent" : show(v));
   if (field === "kind" && (table === "assets" || table === "repairs")) return ASSET_KINDS[k as keyof typeof ASSET_KINDS]?.label ?? show(v);
+  if (table === "purchase_requests" && field === "status") return PURCHASE_STATUS[k as keyof typeof PURCHASE_STATUS]?.label ?? show(v);
+  if (table === "purchase_requests" && field === "kind") return PURCHASE_KINDS[k as keyof typeof PURCHASE_KINDS] ?? show(v);
+  if (table === "purchase_requests" && field.endsWith("_id")) return v ? "oui" : "non";
+  if (field.endsWith("_at") && field !== "deleted_at" && v) return fmtDateTime(k);
   if (field === "team") return TEAMS[k as keyof typeof TEAMS] ?? show(v);
   if (field === "deleted_at") return v ? "oui" : "non";
   return show(v);

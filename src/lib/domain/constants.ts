@@ -110,6 +110,9 @@ export const TABLE_LABELS: Record<string, string> = {
   equipment_issues: "Dotation",
   qualification_types: "Type de qualification",
   qualifications: "Qualification",
+  purchase_requests: "Demande d'achat",
+  purchase_quotes: "Devis",
+  purchase_files: "Pièce jointe",
   settings: "Réglages",
 };
 

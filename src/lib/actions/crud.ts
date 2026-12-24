@@ -37,6 +37,8 @@ const SCHEMA: Record<string, Record<string, Kind>> = {
   qualification_types: { name: "text", category: "text", validity_months: "int", teams: "list", required: "bool", position: "int", active: "bool" },
   qualifications: { employee_id: "uuid", type_id: "uuid", obtained_on: "date", expires_on: "date", provider: "text", reference: "text", note: "text" },
   tasks: { title: "text", section: "text", notes: "text", due_date: "date", assignee: "text", position: "int" },
+  purchase_requests: { title: "text", kind: "text", reason: "text", urgency: "text", amount: "num", needed_by: "date", asset_id: "uuid", repair_id: "uuid" },
+  purchase_quotes: { request_id: "uuid", name: "text", amount: "num", delay: "text", note: "text" },
   error_people: { name: "text", role: "text", note: "text", active: "bool" },
 };
 
@@ -62,6 +64,8 @@ const PATHS: Record<string, string[]> = {
   equipment_issues: ["/equipements", "/equipe"],
   qualification_types: ["/qualifications"],
   qualifications: ["/qualifications", "/equipe"],
+  purchase_requests: ["/achats", "/reparations", "/parc"],
+  purchase_quotes: ["/achats"],
   settings: ["/reglages", "/conges", "/reparations", "/erreurs", "/"],
 };
 

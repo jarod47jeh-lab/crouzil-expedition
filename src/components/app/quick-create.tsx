@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarPlus, Camera, ListPlus, Megaphone, NotebookPen, Plus, Wrench, X } from "lucide-react";
+import { CalendarPlus, Camera, ListPlus, Megaphone, NotebookPen, Plus, ShoppingCart, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { usePerms } from "./perms-context";
@@ -15,6 +15,7 @@ export function useQuickItems() {
     { href: "/taches?new=1", label: "Tâche", sub: "Dans la to do list", icon: ListPlus, ok: p.write("taches") },
     { href: "/conges?new=1", label: "Demande de congé", sub: "Pour un collaborateur", icon: CalendarPlus, ok: p.write("conges") },
     { href: "/reparations?new=1", label: "Réparation", sub: "Sans photo, depuis le bureau", icon: Wrench, ok: p.write("reparations") },
+    { href: "/achats?new=1", label: "Demande d'achat", sub: "Avec devis, documents et photos", icon: ShoppingCart, ok: p.write("achats") },
     { href: "/journal?new=1", label: "Note de journal", sub: "Événement, incident, remarque", icon: NotebookPen, ok: p.write("journal") },
   ].filter((i) => i.ok);
 }

@@ -230,7 +230,7 @@ function AdminGroup({ path }: { path: string }) {
         {open && (
           <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mt-1 grid gap-0.5 overflow-hidden">
             {ADMIN.items.map((i) => (
-              <NavLink key={i.href} i={i} path={path} badges={{ leaves: 0, repairs: 0, notes: 0, tasks: 0, field: 0 }} layout="nav-on" />
+              <NavLink key={i.href} i={i} path={path} badges={{ leaves: 0, repairs: 0, notes: 0, tasks: 0, field: 0, purchases: 0 }} layout="nav-on" />
             ))}
           </motion.ul>
         )}

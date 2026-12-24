@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import type { Purchase, Quote } from "@/lib/domain/achats";
 import type {
   DeliveryNote, Task, EquipmentItem, ErrorPerson, ErrorResponsible, EquipmentIssue, Qualification, QualificationType,
   Announcement, Asset, AuditEntry, Client, DayMark, DeliveryError, Employee, FreelanceCall, JournalEntry, Justification, LeaveRequest, Member, Repair, Settings,
@@ -160,4 +161,26 @@ export async function getEquipment(sb?: SB) {
     all<EquipmentIssue>(() => sb!.from("equipment_issues").select("*").is("deleted_at", null).order("issued_on", { ascending: false })),
   ]);
   return { items, issues };
+}
+
+export async function getPurchases(sb?: SB, link?: { asset_id?: string; repair_id?: string }) {
+  sb ||= await createClient();
+  return all<Purchase>(() => {
+    let q = sb!.from("purchase_requests").select("*").is("deleted_at", null);
+    if (link?.asset_id) q = q.eq("asset_id", link.asset_id);
+    if (link?.repair_id) q = q.eq("repair_id", link.repair_id);
+    return q.order("created_at", { ascending: false });
+  });
+}
+
+export async function getQuotes(sb?: SB) {
+  sb ||= await createClient();
+  return all<Quote>(() => sb!.from("purchase_quotes").select("*").order("created_at"));
+}
+
+/** Personnes désignées pour donner l'accord sur les demandes d'achat */
+export async function getApprovers(sb?: SB) {
+  sb ||= await createClient();
+  const { data } = await sb.from("purchase_settings").select("approvers").eq("id", 1).maybeSingle();
+  return ((data?.approvers as string[] | null) || []) as string[];
 }

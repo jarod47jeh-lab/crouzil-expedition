@@ -19,13 +19,15 @@ import { daysBetween, fmtDate } from "@/lib/domain/dates";
 import { createClient } from "@/lib/supabase/client";
 import type { Asset, AuditEntry, Repair, RepairStatus } from "@/lib/types";
 import { cn, nf, plural } from "@/lib/utils";
+import type { Purchase } from "@/lib/domain/achats";
+import { LinkedPurchases } from "../../achats/shared";
 import { RepairForm } from "../shared";
 
 const FLOW: RepairStatus[] = ["A", "T", "V", "R", "F"];
 
 const compress = (f: File) => compressImage(f);
 
-export function RepairDetail({ repair: r, assets, audit, photos }: { repair: Repair; assets: Asset[]; audit: AuditEntry[]; photos: { id: string; path: string; url: string }[] }) {
+export function RepairDetail({ repair: r, assets, audit, photos, purchases }: { repair: Repair; assets: Asset[]; audit: AuditEntry[]; purchases: Purchase[]; photos: { id: string; path: string; url: string }[] }) {
   const router = useRouter();
   const ed = useEditor<Repair>();
   const [pending, start] = useTransition();
@@ -217,6 +219,7 @@ export function RepairDetail({ repair: r, assets, audit, photos }: { repair: Rep
               </dl>
             </Card>
           )}
+          <LinkedPurchases list={purchases} query={`repair=${r.id}`} />
           <HistoryCardClient entries={audit} />
         </div>
       </div>
