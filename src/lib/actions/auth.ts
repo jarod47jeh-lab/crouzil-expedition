@@ -186,7 +186,7 @@ export async function inviteMember(
       return {
         ok: false,
         error:
-          "Trop d'e-mails envoyés en peu de temps. Utilisez « Copier le lien » ou réessayez dans une heure.",
+          "Trop d'e-mails envoyés en peu de temps. Utilisez « Créer sans e-mail » : vous aurez un lien à envoyer vous-même.",
       };
     return { ok: false, error: error.message };
   }
@@ -205,6 +205,74 @@ export async function inviteMember(
   revalidatePath("/utilisateurs");
   return { ok: true };
 }
+
+/** Crée le compte sans envoyer d'e-mail et renvoie le lien d'activation à transmettre soi-même. */
+export async function createMember(
+  email: string,
+  fullName: string,
+  message = "",
+  role = "reader",
+  modules: string[] | null = null,
+): Promise<ActionResult<{ url: string }>> {
+  const me = await requireMember();
+  if (!me) return { ok: false, error: "Réservé aux administrateurs." };
+  const clean = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean))
+    return { ok: false, error: "Adresse e-mail invalide." };
+  const exists = {
+    ok: false as const,
+    error:
+      "Cette personne a déjà un compte. Utilisez « Copier le lien » dans la liste.",
+  };
+  try {
+    const admin = createAdminClient();
+    // generateLink accepte un compte en attente : sans ce contrôle, on changerait ses droits sans le vouloir
+    const { data: known, error: e0 } = await admin
+      .from("members")
+      .select("id")
+      .eq("email", clean)
+      .limit(1);
+    if (e0) return { ok: false, error: e0.message };
+    if (known?.length) return exists;
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "invite",
+      email: clean,
+      options: {
+        data: {
+          full_name: fullName.trim() || undefined,
+          invited_by: me.name,
+          message: message.trim().slice(0, 600) || undefined,
+        },
+        redirectTo: callbackUrl(),
+      },
+    });
+    if (error)
+      return /already/i.test(error.message)
+        ? exists
+        : { ok: false, error: error.message };
+    const { data: set, error: e2 } = await admin
+      .from("members")
+      .update(cleanAccess(role, modules))
+      .eq("id", data.user.id)
+      .select("id");
+    revalidatePath("/utilisateurs");
+    if (e2 || !set?.length)
+      return {
+        ok: false,
+        error:
+          "Compte créé, mais le rôle n'a pas pu être enregistré. Réglez-le avec « Droits » avant d'envoyer le lien.",
+      };
+    return {
+      ok: true,
+      data: { url: acceptUrl(data.properties.hashed_token, "invite") },
+    };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+const acceptUrl = (token: string, type: string) =>
+  `${site()}/auth/accepter?token_hash=${encodeURIComponent(token)}&type=${type}`;
 
 async function targetUser(id: string) {
   const admin = createAdminClient();
@@ -272,7 +340,7 @@ export async function inviteLink(
     return {
       ok: true,
       data: {
-        url: `${site()}/auth/accepter?token_hash=${encodeURIComponent(token)}&type=${type}`,
+        url: acceptUrl(token, type),
       },
     };
   } catch (e) {
