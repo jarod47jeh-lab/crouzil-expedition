@@ -104,7 +104,7 @@ async function requireMember() {
     : null;
 }
 
-const ROLE_KEYS = ["admin", "editor", "contributor", "reader"];
+const ROLE_KEYS = ["admin", "editor", "contributor", "reader", "sales"];
 const MODULE_KEYS = [
   "conges",
   "reparations",
@@ -115,9 +115,11 @@ const MODULE_KEYS = [
   "equipe",
   "parc",
   "clients",
+  "terrain",
 ];
 function cleanAccess(role: string, modules: string[] | null) {
   const r = ROLE_KEYS.includes(role) ? role : "reader";
+  if (r === "sales") return { role: r, modules: ["terrain"] };
   const m =
     modules == null ? null : modules.filter((x) => MODULE_KEYS.includes(x));
   return { role: r, modules: r === "admin" ? null : m };
@@ -188,10 +190,17 @@ export async function inviteMember(
     return { ok: false, error: error.message };
   }
   // rôle et menus choisis dans l'écran d'invitation
-  await admin
+  const { data: set, error: e2 } = await admin
     .from("members")
     .update(cleanAccess(role, modules))
-    .eq("email", clean);
+    .eq("email", clean)
+    .select("id");
+  if (e2 || !set?.length)
+    return {
+      ok: false,
+      error:
+        "Invitation envoyée, mais le rôle n'a pas pu être enregistré. Réglez-le tout de suite avec « Droits ».",
+    };
   revalidatePath("/utilisateurs");
   return { ok: true };
 }

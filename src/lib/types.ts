@@ -239,7 +239,7 @@ export interface Member {
   last_seen_at: string | null;
   password_set: boolean;
   invited_by: string | null;
-  role: "admin" | "editor" | "contributor" | "reader";
+  role: "admin" | "editor" | "contributor" | "reader" | "sales";
   modules: string[] | null;
 }
 

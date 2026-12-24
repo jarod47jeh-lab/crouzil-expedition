@@ -1,13 +1,13 @@
-import { getPerms } from "@/lib/guard";
+import { refuseSales } from "@/lib/guard";
 import { createClient } from "@/lib/supabase/server";
 import { mergeParams, mergeRules } from "@/lib/domain/worktime";
 import { WorktimeView, type Template } from "./view";
 
 export const metadata = { title: "Temps de travail" };
 
-/** Ouvert à tout membre connecté ; seul l'administrateur peut modifier (voir les règles RLS). */
+/** Ouvert à tout responsable connecté ; seul l'administrateur peut modifier (voir les règles RLS). */
 export default async function WorktimePage() {
-  await getPerms();
+  await refuseSales();
   const sb = await createClient();
   const [settings, templates, drivers] = await Promise.all([
     sb.from("worktime_settings").select("params,rules,verified_on").eq("id", 1).maybeSingle(),

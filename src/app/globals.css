@@ -144,7 +144,55 @@ textarea.field {
 
 }
 
+/* Mouvements des remontées terrain. Transitions, pas keyframes : elles repartent de l'état affiché si tout change en route. */
+@layer components {
+  /* Réaction dès l'appui du doigt */
+  .press {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 160ms var(--ease-out);
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  /* Élément qui arrive : nouveau message, photo ajoutée, avertissement */
+  .appear {
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  }
+  /* Remontée bien envoyée : la capsule se visse */
+  .cap-land {
+    transition: opacity 200ms var(--ease-out), transform 400ms var(--ease-out);
+  }
+  @starting-style {
+    .appear {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    .cap-land {
+      opacity: 0;
+      transform: scale(0.9) rotate(-14deg);
+    }
+  }
+  /* Avancement : le trait rejoint l'étape, puis la pastille s'allume */
+  .step-line {
+    transform-origin: left;
+    transition: transform 280ms var(--ease-out);
+  }
+  .step-dot {
+    transition: background-color 160ms ease 160ms, border-color 160ms ease 160ms;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .press:active {
+    transform: none;
+  }
+  /* sans déplacement, un simple fondu garde le changement visible */
+  .appear,
+  .cap-land {
+    transition: opacity 200ms ease !important;
+    transform: none !important;
+  }
   *,
   *::before,
   *::after {
