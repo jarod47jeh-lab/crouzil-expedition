@@ -1,5 +1,5 @@
 export type Role = "admin" | "editor" | "contributor" | "reader" | "sales";
-export type ModuleKey = "conges" | "reparations" | "erreurs" | "remontees" | "journal" | "taches" | "equipe" | "parc" | "clients" | "primes" | "terrain" | "achats";
+export type ModuleKey = "conges" | "reparations" | "erreurs" | "remontees" | "journal" | "taches" | "equipe" | "parc" | "clients" | "primes" | "terrain" | "achats" | "heures";
 
 export const ROLES: Record<Role, { label: string; help: string }> = {
   admin: { label: "Administrateur", help: "Tout, y compris utilisateurs, réglages, historique complet et corbeille" },
@@ -21,6 +21,7 @@ export const MODULES: { key: ModuleKey; label: string; href: string }[] = [
   { key: "equipe", label: "Équipe", href: "/equipe" },
   { key: "parc", label: "Parc et matériel", href: "/parc" },
   { key: "clients", label: "Clients", href: "/clients" },
+  { key: "heures", label: "Heures aides-chauffeurs", href: "/aides-chauffeurs" },
   { key: "primes", label: "Primes", href: "/primes" },
 ];
 
