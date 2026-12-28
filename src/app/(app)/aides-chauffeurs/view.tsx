@@ -1,5 +1,5 @@
 "use client";
-import { Check, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, KeyRound, Link2Off, MessageSquareWarning, Smartphone, UsersRound } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, KeyRound, Link2Off, MessageSquareWarning, Pencil, Smartphone, Trash2, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -10,16 +10,17 @@ import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
-import { askFix, getHelperLink, setAccess, validateWeek } from "@/lib/actions/aides";
+import { askFix, deleteDay, getHelperLink, saveDay, setAccess, validateWeek } from "@/lib/actions/aides";
 import type { ActionResult } from "@/lib/actions/crud";
 import type { Tone } from "@/lib/domain/constants";
-import { dayName, fixText, flagsOf, mondayOf, shift, weekLabel, weekState, weekTotal, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
+import { checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, shift, weekLabel, weekState, weekTotal, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
 import { fmtDur } from "@/lib/domain/worktime";
 import { buildHelpersWorkbook, downloadHelperPdf } from "@/lib/exports/aides";
 import { downloadWorkbook } from "@/lib/exports/workbook";
 import { canWrite } from "@/lib/perms";
 import { cn } from "@/lib/utils";
 
+export type DeskDay = HelperDay & { version: number };
 export interface Person {
   id: string;
   name: string;
@@ -30,7 +31,7 @@ export interface Person {
   /** L'aide a choisi son code */
   pin: boolean;
   seen: string | null;
-  days: HelperDay[];
+  days: DeskDay[];
   week?: HelperWeek;
 }
 export const STATE: Record<ReturnType<typeof weekState>, { label: string; tone: Tone }> = {
@@ -239,6 +240,8 @@ function Detail({ p, monday, last, today, rule, write }: { p: Person; monday: st
   const [ask, setAsk] = useState(false);
   const [text, setText] = useState("");
   const [pdf, setPdf] = useState(false);
+  const [edit, setEdit] = useState<DeskDay | null>(null);
+  const [drop, setDrop] = useState<DeskDay | null>(null);
   const w = p.week;
   const state = weekState(w, p.days);
   const total = weekTotal(p.days);
@@ -279,7 +282,19 @@ function Detail({ p, monday, last, today, rule, write }: { p: Person; monday: st
                 ))}
                 <Marks list={marks(d, today, rule)} />
               </div>
-              <div className="tabular font-medium">{d.end_min == null ? "–" : fmtDur(workOf(d))}</div>
+              <div className="ml-auto grid justify-items-end gap-1">
+                <p className="tabular font-medium">{d.end_min == null ? "–" : fmtDur(workOf(d))}</p>
+                {write && (
+                  <div className="-mr-2 flex">
+                    <Button size="sm" variant="ghost" onClick={() => setEdit(d)} aria-label={`Modifier ${dayLong(d.date)}`}>
+                      <Pencil className="h-3.5 w-3.5" /> Modifier
+                    </Button>
+                    <Button size="sm" variant="ghost" className="text-bad" onClick={() => setDrop(d)} aria-label={`Supprimer ${dayLong(d.date)}`}>
+                      <Trash2 className="h-3.5 w-3.5" /> Supprimer
+                    </Button>
+                  </div>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -324,6 +339,27 @@ function Detail({ p, monday, last, today, rule, write }: { p: Person; monday: st
         </div>
         {write && state === "open" && <p className="text-sm text-muted">Vous pourrez valider quand la semaine sera signée.</p>}
       </div>
+      {edit && <EditDay key={edit.date} p={p} d={edit} onClose={() => setEdit(null)} />}
+      <Dialog
+        open={!!drop}
+        onClose={() => setDrop(null)}
+        title="Supprimer cette journée ?"
+        subtitle={drop ? `${p.name}, ${dayLong(drop.date)}` : ""}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDrop(null)}>
+              Annuler
+            </Button>
+            <Button variant="danger" loading={pending} onClick={() => drop && run(() => deleteDay(p.id, drop.date, drop.version), "Journée supprimée", () => setDrop(null))}>
+              Supprimer la journée
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm">
+          Ses heures disparaîtront de ton écran, du téléphone et des exports. {w?.signed_at && "La semaine est déjà signée : il faudra la signer à nouveau."}
+        </p>
+      </Dialog>
       <Dialog
         open={ask}
         onClose={() => setAsk(false)}
@@ -345,6 +381,74 @@ function Detail({ p, monday, last, today, rule, write }: { p: Person; monday: st
         </Field>
       </Dialog>
     </Card>
+  );
+}
+
+const toInput = (m: number | null) => (m == null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+const fromInput = (s: string) => (/^\d{2}:\d{2}/.test(s) ? Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)) : null);
+
+function EditDay({ p, d, onClose }: { p: Person; d: DeskDay; onClose: () => void }) {
+  const { pending, run } = useAction();
+  const [v, setV] = useState({ start: toInput(d.start_min), end: toInput(d.end_min), pause: String(d.pause_min), driver: d.driver, truck: d.truck || "", tour: d.tour || "" });
+  const [error, setError] = useState("");
+  const bind = (k: keyof typeof v) => ({ name: k, value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
+  const save = () => {
+    const start_min = fromInput(v.start), end_min = fromInput(v.end);
+    if (start_min == null || end_min == null) return setError("Indique les deux heures.");
+    if (!/^\d{1,3}$/.test(v.pause.trim())) return setError("Indique la pause en minutes, 0 s'il n'y en a pas.");
+    if (!v.driver.trim()) return setError("Indique le chauffeur.");
+    const h = { start_min, end_min, pause_min: Number(v.pause) };
+    const err = checkHours(h, d.date, Date.now());
+    if (err) return setError(err);
+    setError("");
+    run(() => saveDay(p.id, d.date, d.version, { ...h, driver: v.driver.trim(), truck: v.truck.trim() || null, tour: v.tour.trim() || null }), "Journée modifiée", onClose);
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Modifier la journée"
+      subtitle={`${p.name}, ${dayLong(d.date)}`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Annuler
+          </Button>
+          <Button loading={pending} onClick={save}>
+            Enregistrer
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Prise en charge">
+          <Input type="time" className="tabular" {...bind("start")} />
+        </Field>
+        <Field label="Fin de tournée">
+          <Input type="time" className="tabular" {...bind("end")} />
+        </Field>
+        <Field label="Pause, en minutes">
+          <Input inputMode="numeric" className="tabular" {...bind("pause")} />
+        </Field>
+        <Field label="Chauffeur">
+          <Input maxLength={80} {...bind("driver")} />
+        </Field>
+        <Field label="Camion">
+          <Input maxLength={80} {...bind("truck")} />
+        </Field>
+        <Field label="N° de tournée">
+          <Input maxLength={20} {...bind("tour")} />
+        </Field>
+      </div>
+      {error && (
+        <p role="alert" className="mt-4 rounded-xl bg-bad/10 px-3 py-2.5 text-sm text-bad">
+          {error}
+        </p>
+      )}
+      <p className="mt-4 text-sm text-muted">
+        L&apos;heure d&apos;origine et ton nom restent visibles, ici et sur son téléphone. {p.week?.signed_at && "La semaine est déjà signée : il faudra la signer à nouveau."}
+      </p>
+    </Dialog>
   );
 }
 

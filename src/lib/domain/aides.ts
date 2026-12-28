@@ -17,7 +17,8 @@ export interface HelperDay {
   manual: boolean;
   /** Reçue longtemps après l'heure annoncée par le téléphone */
   late: boolean;
-  fixes: { f: FixField; from: number; to: number }[];
+  /** by : corrigée par le bureau, et par qui */
+  fixes: { f: FixField; from: number; to: number; by?: string }[];
 }
 export interface HelperWeek {
   monday: string;
@@ -89,7 +90,7 @@ export const flagsOf = (d: HelperDay, r: PauseRule) => {
 const FIX: Record<FixField, string> = { start_min: "Prise en charge", end_min: "Fin de tournée", pause_min: "Pause" };
 export const fixText = (x: HelperDay["fixes"][number]) => {
   const v = (n: number) => (x.f === "pause_min" ? (n ? `${n} min` : "aucune") : fmtDur(n));
-  return `${FIX[x.f]} : ${v(x.from)} remplacé par ${v(x.to)}`;
+  return `${FIX[x.f]} : ${v(x.from)} remplacé par ${v(x.to)}${x.by ? ` (${x.by})` : ""}`;
 };
 export const weekState = (w: HelperWeek | undefined, days: HelperDay[]) =>
   w?.validated_at ? "ok" : w?.ask ? "ask" : w?.signed_at ? "todo" : days.length ? "open" : "none";

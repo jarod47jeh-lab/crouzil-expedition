@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getPerms } from "@/lib/guard";
 import { isAdmin } from "@/lib/perms";
 import { createClient } from "@/lib/supabase/server";
+import { monthRange, type ClockDay, type ClockPerson } from "@/lib/domain/pointeuse";
 import { DEFAULT_PARAMS, DEFAULT_RULES, type Rule, type RuleKey, type WorkParams } from "@/lib/domain/worktime";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -16,6 +17,30 @@ async function adminOnly(): Promise<Result | null> {
   return isAdmin(p) ? null : { ok: false, error: REFUS };
 }
 const fr = (msg: string) => (/row-level security|permission denied/i.test(msg) ? REFUS : msg);
+
+const refusal = (e: { code?: string; message: string }) => (e.code === "P0001" ? e.message : /row-level security|permission denied/i.test(e.message) ? REFUS : "Enregistrement refusé. Vérifie le fichier et réessaie.");
+/** Relevés de la pointeuse, déjà lus dans le navigateur ; la base refait les contrôles et enregistre tout ou rien */
+export async function importClock(people: ClockPerson[], days: ClockDay[]): Promise<Result> {
+  const refused = await adminOnly();
+  if (refused) return refused;
+  if (!Array.isArray(people) || !Array.isArray(days) || !days.length) return { ok: false, error: "Le fichier est vide." };
+  if (days.length > 20000) return { ok: false, error: "Ce fichier est trop gros. Exporte une période plus courte." };
+  const sb = await createClient();
+  const { error } = await sb.rpc("clock_import", { p_people: people, p_days: days });
+  if (error) return { ok: false, error: refusal(error) };
+  revalidatePath("/temps-de-travail");
+  return { ok: true };
+}
+export async function deleteClockMonth(month: string): Promise<Result> {
+  const refused = await adminOnly();
+  if (refused) return refused;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { ok: false, error: "Mois illisible." };
+  const sb = await createClient();
+  const { error } = await sb.from("clock_days").delete().gte("date", `${month}-01`).lte("date", monthRange(month).to);
+  if (error) return { ok: false, error: refusal(error) };
+  revalidatePath("/temps-de-travail");
+  return { ok: true };
+}
 
 export async function saveWorktimeSettings(params: Partial<WorkParams>, rules: Partial<Record<RuleKey, Partial<Rule>>>, verifiedOn: string): Promise<Result> {
   const refused = await adminOnly();

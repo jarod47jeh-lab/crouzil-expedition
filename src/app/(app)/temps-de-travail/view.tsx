@@ -7,22 +7,24 @@ import { fmtDate } from "@/lib/domain/dates";
 import type { Rule, RuleKey, WorkParams } from "@/lib/domain/worktime";
 import { cn } from "@/lib/utils";
 import { ControlMode } from "./controle";
+import { ClockMode, type ClockData } from "./pointeuse";
 import { RulesMode } from "./regles";
 import { SimulationMode } from "./simulation";
 import type { Template } from "./templates";
 
 export type { Template };
-type Mode = "controle" | "simulation" | "regles";
+type Mode = "controle" | "pointeuse" | "simulation" | "regles";
 const MODES: [Mode, string][] = [
   ["controle", "Contrôle d'une journée"],
+  ["pointeuse", "Pointeuse"],
   ["simulation", "Simulation de tournée"],
   ["regles", "Règles et paramètres"],
 ];
 
-export function WorktimeView({ params, rules, verifiedOn, templates, drivers }: { params: WorkParams; rules: Record<RuleKey, Rule>; verifiedOn: string | null; templates: Template[]; drivers: { id: string; name: string }[] }) {
+export function WorktimeView({ clock, openClock, params, rules, verifiedOn, templates, drivers }: { clock: ClockData | null; openClock: boolean; params: WorkParams; rules: Record<RuleKey, Rule>; verifiedOn: string | null; templates: Template[]; drivers: { id: string; name: string }[] }) {
   const admin = usePerms().admin;
   // les onglets gardent la saisie en mémoire : on masque au lieu de démonter
-  const [mode, setMode] = useState<Mode>("controle");
+  const [mode, setMode] = useState<Mode>(clock && openClock ? "pointeuse" : "controle");
   return (
     <>
       <PageHeader
@@ -31,7 +33,7 @@ export function WorktimeView({ params, rules, verifiedOn, templates, drivers }: 
         subtitle={`Chauffeurs-livreurs : contrôle d'une journée et simulation de tournée${admin ? "" : " · lecture seule, rien n'est enregistré"}`}
       />
       <div role="tablist" aria-label="Mode" className="mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1 shadow-card">
-        {MODES.map(([k, l]) => (
+        {MODES.filter(([k]) => k !== "pointeuse" || clock).map(([k, l]) => (
           <button
             key={k}
             role="tab"
@@ -46,6 +48,11 @@ export function WorktimeView({ params, rules, verifiedOn, templates, drivers }: 
       <div hidden={mode !== "controle"}>
         <ControlMode P={params} R={rules} drivers={drivers} templates={templates} />
       </div>
+      {clock && (
+        <div hidden={mode !== "pointeuse"}>
+          <ClockMode data={clock} P={params} />
+        </div>
+      )}
       <div hidden={mode !== "simulation"}>
         <SimulationMode P={params} R={rules} templates={templates} />
       </div>

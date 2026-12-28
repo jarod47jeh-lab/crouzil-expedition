@@ -1,8 +1,8 @@
 import { requireModule } from "@/lib/guard";
 import { createClient } from "@/lib/supabase/server";
-import { isDate, mondayOf, paris, shift, type HelperDay, type HelperWeek } from "@/lib/domain/aides";
+import { isDate, mondayOf, paris, shift, type HelperWeek } from "@/lib/domain/aides";
 import { mergeParams } from "@/lib/domain/worktime";
-import { HelpersView, type Person } from "./view";
+import { HelpersView, type DeskDay, type Person } from "./view";
 
 export const metadata = { title: "Heures des aides-chauffeurs" };
 
@@ -14,7 +14,7 @@ export default async function HelpersPage({ searchParams }: { searchParams: Prom
   const sb = await createClient();
   const [people, days, weeks, todo, set] = await Promise.all([
     sb.rpc("helper_people"),
-    sb.from("helper_days").select("employee_id,date,start_min,end_min,pause_min,pause_from,driver,truck,tour,manual,late,fixes").gte("date", monday).lte("date", shift(monday, 6)).order("date"),
+    sb.from("helper_days").select("employee_id,date,start_min,end_min,pause_min,pause_from,driver,truck,tour,manual,late,fixes,version").gte("date", monday).lte("date", shift(monday, 6)).order("date"),
     sb.from("helper_weeks").select("employee_id,monday,signed_at,signature,ask,ask_by,validated_at,validated_by_name").eq("monday", monday),
     // semaines signées des autres périodes, qui attendent une validation
     sb.from("helper_weeks").select("employee_id,monday").not("signed_at", "is", null).is("validated_at", null).neq("monday", monday).order("monday").limit(20),
@@ -22,7 +22,7 @@ export default async function HelpersPage({ searchParams }: { searchParams: Prom
   ]);
   const error = people.error || days.error || weeks.error;
   if (error) throw new Error(error.message);
-  const allDays = (days.data || []) as (HelperDay & { employee_id: string })[];
+  const allDays = (days.data || []) as (DeskDay & { employee_id: string })[];
   const allWeeks = (weeks.data || []) as (HelperWeek & { employee_id: string })[];
   const list = ((people.data as Omit<Person, "days" | "week">[] | null) || [])
     .map((p): Person => ({ ...p, days: allDays.filter((d) => d.employee_id === p.id), week: allWeeks.find((w) => w.employee_id === p.id) }))
