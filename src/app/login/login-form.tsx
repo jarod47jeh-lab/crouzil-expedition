@@ -14,12 +14,7 @@ export function LoginForm({ next, error }: { next: string; error?: string }) {
 
   return (
     <div className="grid min-h-dvh place-items-center px-4 py-10">
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className="relative w-full max-w-[420px] rounded-2xl border border-line bg-surface p-8 shadow-pop"
-      >
+      <div className="relative w-full max-w-[420px] rounded-2xl border border-line bg-surface p-8 shadow-pop">
         <div className="mb-7 flex items-center gap-3">
           <Logo className="h-12 w-12" />
           <div>
@@ -27,7 +22,8 @@ export function LoginForm({ next, error }: { next: string; error?: string }) {
             <p className="text-sm text-muted">Crouzil Boissons</p>
           </div>
         </div>
-        <AnimatePresence mode="wait">
+        {/* initial={false} : le formulaire est visible même si les scripts tardent ou échouent */}
+        <AnimatePresence mode="wait" initial={false}>
           {mode === "login" ? (
             <motion.form key="login" action={action} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }} className="grid gap-4">
               <input type="hidden" name="next" value={next} />
@@ -71,7 +67,7 @@ export function LoginForm({ next, error }: { next: string; error?: string }) {
           )}
         </AnimatePresence>
         <p className="mt-6 border-t border-line pt-4 text-center text-xs text-muted">Accès sur invitation, réservé aux équipes Crouzil.</p>
-      </motion.div>
+      </div>
     </div>
   );
 }

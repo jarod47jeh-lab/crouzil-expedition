@@ -1,6 +1,5 @@
 "use client";
 import { useActionState } from "react";
-import { motion } from "motion/react";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { acceptLink } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
@@ -10,12 +9,7 @@ export function AcceptForm({ tokenHash, type }: { tokenHash: string; type: "invi
   const [state, action, pending] = useActionState(acceptLink, {});
   return (
     <div className="grid min-h-dvh place-items-center px-4 py-10">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-[420px] rounded-2xl border border-line bg-surface p-8 text-center shadow-pop"
-      >
+      <div className="w-full max-w-[420px] rounded-2xl border border-line bg-surface p-8 text-center shadow-pop">
         <Logo className="mx-auto h-14 w-14" />
         <h1 className="mt-4 text-2xl font-medium">{type === "recovery" ? "Nouveau mot de passe" : "Bienvenue dans l'Espace Expédition"}</h1>
         <p className="mt-2 text-sm text-muted">
@@ -38,7 +32,7 @@ export function AcceptForm({ tokenHash, type }: { tokenHash: string; type: "invi
         <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted">
           <ShieldCheck className="h-3.5 w-3.5" /> Accès sur invitation uniquement.
         </p>
-      </motion.div>
+      </div>
     </div>
   );
 }

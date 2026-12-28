@@ -1,6 +1,5 @@
 "use client";
 import { useActionState } from "react";
-import { motion } from "motion/react";
 import { ArrowRight, Quote } from "lucide-react";
 import { completeOnboarding } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
@@ -11,12 +10,7 @@ export function WelcomeForm({ email, name, invitedBy, message, reset }: { email:
   const [state, action, pending] = useActionState(completeOnboarding, {});
   return (
     <div className="grid min-h-dvh place-items-center px-4 py-10">
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className="relative w-full max-w-[460px] rounded-2xl border border-line bg-surface p-8 shadow-pop"
-      >
+      <div className="relative w-full max-w-[460px] rounded-2xl border border-line bg-surface p-8 shadow-pop">
         <div className="mb-6 flex items-center gap-3">
           <Logo className="h-12 w-12" />
           <div>
@@ -60,7 +54,7 @@ export function WelcomeForm({ email, name, invitedBy, message, reset }: { email:
             {reset ? "Enregistrer" : "Entrer dans l'Espace Expédition"} <ArrowRight className="h-4 w-4" />
           </Button>
         </form>
-      </motion.div>
+      </div>
     </div>
   );
 }
