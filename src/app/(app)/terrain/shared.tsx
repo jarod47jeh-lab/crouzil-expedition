@@ -1,12 +1,12 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useSearchParams } from "next/navigation";
-import { Bell, Check, Clock, Share } from "lucide-react";
+import { Bell, Check, Clock, Share, Truck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/lib/actions/crud";
 import { loadFeed } from "@/lib/actions/terrain";
-import { FIELD_CATEGORIES, FIELD_STATUS, FIELD_STEPS, firstWords, remaining, when, type FieldCategory, type FieldFeed, type FieldReport } from "@/lib/domain/terrain";
+import { daysLeft, deliverySoon, duration, FIELD_CATEGORIES, FIELD_STATUS, FIELD_STEPS, firstWords, remaining, shortDay, when, type FieldCategory, type FieldFeed, type FieldReport } from "@/lib/domain/terrain";
 import { enablePush, pushState, refreshPush, registerWorker, type PushState } from "@/lib/terrain-device";
 import { cn } from "@/lib/utils";
 
@@ -95,13 +95,19 @@ export function Scene({ c, className }: { c: FieldCategory; className?: string }
 const tag = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap";
 export function Tags({ r, minutes, now }: { r: FieldReport; minutes: number; now: number }) {
   const left = remaining(r, minutes, now);
+  const days = daysLeft(r, now);
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {r.urgent && <span className={cn(tag, "bg-brand text-brand-ink")}>Urgent</span>}
       <span className={cn(tag, r.status === "done" ? "bg-ok/12 text-ok" : r.status === "doing" ? "bg-warn/14 text-warn" : "bg-surface-2 text-ink")}>{FIELD_STATUS[r.status]}</span>
       {left != null && (
         <span className={cn(tag, left <= 0 ? "bg-brand/10 text-brand" : left <= 15 ? "bg-warn/14 text-warn" : "bg-surface-2 text-ink")}>
-          <Clock className="h-3.5 w-3.5" /> {left > 0 ? `Reste ${left} min` : "Délai dépassé"}
+          <Clock className="h-3.5 w-3.5" /> {left > 0 ? `Reste ${duration(left)}` : "Délai dépassé"}
+        </span>
+      )}
+      {days != null && (
+        <span className={cn(tag, days <= 0 ? "bg-brand/10 text-brand" : deliverySoon(r, now) ? "bg-warn/14 text-warn" : "bg-surface-2 text-ink")}>
+          <Truck className="h-3.5 w-3.5" /> {days < 0 ? "Livraison passée" : days === 0 ? "Livraison aujourd'hui" : days === 1 ? "Livraison demain" : `Livraison ${shortDay(r.deliver_on!)}`}
         </span>
       )}
     </span>

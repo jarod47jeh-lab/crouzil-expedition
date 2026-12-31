@@ -39,14 +39,7 @@ export const queuePut = (q: Queued) => tx("readwrite", (s) => s.put(q));
 export const queueDrop = (id: string) => tx("readwrite", (s) => s.delete(id));
 export const queueList = async (user: string) => ((await tx("readonly", (s) => s.getAll())) as Queued[]).filter((q) => q.user === user);
 
-async function send(q: Queued) {
-  if (!q.sent) {
-    const { id, category, client_id, client_name, urgent, body, written_at } = q;
-    const r = await createReport({ id, category, client_id, client_name, urgent, body, written_at });
-    if (!r.ok) return queuePut({ ...q, error: r.error });
-    q.sent = true;
-    await queuePut(q);
-  }
+async function sendPhotos(q: Pick<Queued, "id" | "photos">) {
   const sb = createClient();
   for (const [i, blob] of q.photos.entries()) {
     const path = `${q.id}/${i + 1}.jpg`;
@@ -56,6 +49,25 @@ async function send(q: Queued) {
     const r = await addReportPhoto(path);
     if (!r.ok) throw new Error(r.error);
   }
+}
+
+const report = ({ id, category, client_id, client_name, urgent, body, written_at, deliver_on }: Queued): NewFieldReport => ({ id, category, client_id, client_name, urgent, body, written_at, deliver_on });
+
+/** Envoi immédiat depuis le dépôt, sans file d'attente. Lève une erreur sans réseau ; réessayer avec le même identifiant ne crée pas de doublon. */
+export async function sendNow(q: Queued) {
+  const r = await createReport(report(q));
+  if (r.ok) await sendPhotos(q);
+  return r;
+}
+
+async function send(q: Queued) {
+  if (!q.sent) {
+    const r = await createReport(report(q));
+    if (!r.ok) return queuePut({ ...q, error: r.error });
+    q.sent = true;
+    await queuePut(q);
+  }
+  await sendPhotos(q);
   await queueDrop(q.id);
 }
 

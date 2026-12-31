@@ -1,18 +1,20 @@
 "use client";
-import { Check, ChevronLeft, Megaphone, Radio, Send, Settings2, Smartphone } from "lucide-react";
+import { Check, ChevronLeft, Megaphone, Plus, Radio, Send, Settings2, Smartphone } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, Empty } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
-import { assignReport, closeReport, openReport, replyReport, saveFieldSettings, sendInfo, takeReport } from "@/lib/actions/terrain";
-import { FIELD_CATEGORIES, FIELD_CATEGORY_KEYS, INFO_KINDS, matches, reportText, sortDesk, when, type FieldFeed, type FieldReport } from "@/lib/domain/terrain";
+import { assignReport, closeReport, openReport, replyReport, saveFieldSettings, sendInfo, setDelivery, takeReport } from "@/lib/actions/terrain";
+import { deliverySoon, FIELD_CATEGORIES, FIELD_CATEGORY_KEYS, INFO_KINDS, matches, parisDay, reportText, sortDesk, when, type FieldCategory, type FieldFeed, type FieldReport } from "@/lib/domain/terrain";
 import { cn } from "@/lib/utils";
-import { SalesView } from "./sales";
+import { sendNow } from "@/lib/terrain-queue";
+import { Categories, NewReport, SalesView } from "./sales";
 import { PushCard, ReportCard, Scene, Steps, Tags, Thread, useFeed, useView } from "./shared";
 
-type Filter = "open" | "me" | "late" | "done";
+type Filter = "open" | "me" | "soon" | "late" | "done";
 const QUICK = ["Je regarde et je reviens vers toi", "Livré demain matin", "Peux-tu envoyer une photo ?"];
 
 /** Écran du dépôt : file des remontées à gauche, ticket ouvert à droite */
@@ -26,14 +28,15 @@ export function DeskView({ initial }: { initial: FieldFeed }) {
   const me = feed.me;
 
   const groups = useMemo(() => {
-    const open = feed.reports.filter((r) => r.status !== "done").sort(sortDesk);
+    const open = feed.reports.filter((r) => r.status !== "done").sort(sortDesk(now));
     return {
       open,
       me: open.filter((r) => r.assignee === me.id),
+      soon: open.filter((r) => deliverySoon(r, now)),
       late: open.filter((r) => r.escalated_at),
       done: feed.reports.filter((r) => r.status === "done").sort((a, b) => b.created_at.localeCompare(a.created_at)),
     };
-  }, [feed.reports, me.id]);
+  }, [feed.reports, me.id, now]);
   const list = groups[f].filter((r) => matches(reportText(r), q));
   const rid = get("r");
   const r = feed.reports.find((x) => x.id === rid);
@@ -42,6 +45,42 @@ export function DeskView({ initial }: { initial: FieldFeed }) {
   useEffect(() => {
     if (fresh && rid) void openReport(rid).then(reload, () => {});
   }, [fresh, rid, reload]);
+
+  if (get("vue") === "nouvelle" && me.staff) {
+    const cat = get("n") as FieldCategory | null;
+    return (
+      <>
+        <Button variant="outline" className="mb-4" onClick={() => go({})}>
+          <ChevronLeft className="h-4 w-4" /> Retour aux remontées
+        </Button>
+        <div className="mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-bg">
+          {cat && FIELD_CATEGORIES[cat] ? (
+            <NewReport
+              key={cat}
+              cat={cat}
+              feed={feed}
+              now={now}
+              failed="Pas de réseau. Votre texte est gardé, réessayez."
+              onBack={() => go({ vue: "nouvelle" })}
+              onOpen={(id) => go({ r: id })}
+              onSend={async (q) => {
+                const x = await sendNow(q);
+                if (!x.ok) return x.error;
+                toast.success("Remontée envoyée");
+                await reload();
+                go({ r: q.id }, true);
+              }}
+            />
+          ) : (
+            <div className="p-4 pb-0">
+              <h1 className="mb-3 text-[19px] font-semibold">Nouvelle remontée</h1>
+              <Categories onPick={(k) => go({ vue: "nouvelle", n: k })} />
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
 
   if (get("vue") === "commercial" && me.staff)
     return (
@@ -64,18 +103,23 @@ export function DeskView({ initial }: { initial: FieldFeed }) {
         subtitle="Ce que les commerciaux signalent chez les clients"
         actions={
           <>
-            {me.admin && (
+            {me.manager && (
               <Button variant="outline" onClick={() => setDlg("settings")}>
                 <Settings2 className="h-4 w-4" /> Réglages
               </Button>
             )}
             {me.staff && (
               <>
-                <Button variant="outline" onClick={() => go({ vue: "commercial" })}>
-                  <Smartphone className="h-4 w-4" /> Écran commercial
-                </Button>
-                <Button onClick={() => setDlg("info")}>
+                {me.manager && (
+                  <Button variant="outline" onClick={() => go({ vue: "commercial" })}>
+                    <Smartphone className="h-4 w-4" /> Voir l&apos;appli des commerciaux
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => setDlg("info")}>
                   <Megaphone className="h-4 w-4" /> Info à tous
+                </Button>
+                <Button onClick={() => go({ vue: "nouvelle" })}>
+                  <Plus className="h-4 w-4" /> Nouvelle remontée
                 </Button>
               </>
             )}
@@ -83,7 +127,7 @@ export function DeskView({ initial }: { initial: FieldFeed }) {
         }
       />
       <PushCard />
-      {me.admin && FIELD_CATEGORY_KEYS.some((k) => !feed.routes[k]) && (
+      {me.manager && FIELD_CATEGORY_KEYS.some((k) => !feed.routes[k]) && (
         <p className="mb-4 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm">
           Certaines catégories n&apos;ont pas de responsable : elles arrivent à tous les administrateurs.{" "}
           <button className="font-semibold underline" onClick={() => setDlg("settings")}>
@@ -96,6 +140,7 @@ export function DeskView({ initial }: { initial: FieldFeed }) {
           [
             ["open", "À traiter"],
             ["me", "Pour moi"],
+            ["soon", "Livraison proche"],
             ["late", "Délai dépassé"],
             ["done", "Résolues"],
           ] as const
@@ -139,7 +184,7 @@ export function DeskView({ initial }: { initial: FieldFeed }) {
       </div>
       {dlg === "info" && <InfoDialog feed={feed} now={now} busy={busy} onClose={() => setDlg(null)} onSend={async (k, b) => (await act(() => sendInfo(k, b), "Info envoyée aux commerciaux")) && setDlg(null)} />}
       {dlg === "settings" && feed.settings && (
-        <SettingsDialog feed={feed} busy={busy} onClose={() => setDlg(null)} onSave={async (a, b, c) => (await act(() => saveFieldSettings(a, b, c), "Réglages enregistrés")) && setDlg(null)} />
+        <SettingsDialog feed={feed} busy={busy} onClose={() => setDlg(null)} onSave={async (a, b, c, d) => (await act(() => saveFieldSettings(a, b, c, d), "Réglages enregistrés")) && setDlg(null)} />
       )}
     </>
   );
@@ -202,6 +247,11 @@ function Detail({ r, feed, now, busy, act, onBack }: { r: FieldReport; feed: Fie
             <Button className="justify-center" loading={busy} onClick={() => void act(() => takeReport(r.id))}>
               Prendre en charge
             </Button>
+          )}
+          {r.category !== "con" && (
+            <Field label="Prochaine livraison du client" className="sm:col-span-2" hint="Rappel le dernier jour travaillé avant, si ce n'est pas résolu.">
+              <Input key={r.deliver_on} type="date" min={parisDay(now)} defaultValue={r.deliver_on || ""} disabled={busy} onBlur={(e) => e.target.validity.valid && e.target.value !== (r.deliver_on || "") && void act(() => setDelivery(r.id, e.target.value || null), "Date enregistrée")} />
+            </Field>
           )}
         </div>
       )}
@@ -297,10 +347,11 @@ function InfoDialog({ feed, now, busy, onClose, onSend }: { feed: FieldFeed; now
   );
 }
 
-function SettingsDialog({ feed, busy, onClose, onSave }: { feed: FieldFeed; busy: boolean; onClose: () => void; onSave: (routes: Record<string, string>, direction: string[], minutes: number) => void }) {
+function SettingsDialog({ feed, busy, onClose, onSave }: { feed: FieldFeed; busy: boolean; onClose: () => void; onSave: (routes: Record<string, string>, direction: string[], minutes: number, managers: string[] | null) => void }) {
   const s = feed.settings!;
   const [routes, setRoutes] = useState<Record<string, string>>({ ...s.routes });
   const [dir, setDir] = useState<string[]>(s.direction);
+  const [mgr, setMgr] = useState<string[]>(s.managers);
   const [min, setMin] = useState(String(s.urgent_minutes));
   const n = Number(min);
   const valid = Number.isInteger(n) && n >= 5 && n <= 1440;
@@ -315,7 +366,7 @@ function SettingsDialog({ feed, busy, onClose, onSave }: { feed: FieldFeed; busy
           <Button variant="ghost" onClick={onClose}>
             Annuler
           </Button>
-          <Button loading={busy} disabled={!valid} onClick={() => onSave(routes, dir, n)}>
+          <Button loading={busy} disabled={!valid} onClick={() => onSave(routes, dir, n, feed.me.admin ? mgr : null)}>
             Enregistrer
           </Button>
         </>
@@ -334,17 +385,29 @@ function SettingsDialog({ feed, busy, onClose, onSave }: { feed: FieldFeed; busy
           <Input type="number" min={5} max={1440} value={min} onChange={(e) => setMin(e.target.value)} />
         </Field>
         <fieldset>
-          <legend className="mb-2 font-semibold">Direction : prévenue quand ce délai est dépassé</legend>
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {feed.staff.map((x) => (
-              <label key={x.id} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-[var(--color-brand)]" checked={dir.includes(x.id)} onChange={() => setDir(dir.includes(x.id) ? dir.filter((y) => y !== x.id) : [...dir, x.id])} />
-                {x.name}
-              </label>
-            ))}
-          </div>
+          <legend className="mb-2 font-semibold">Direction : prévenue si ce délai est dépassé, ou avant une livraison</legend>
+          <People list={feed.staff} value={dir} onChange={setDir} />
         </fieldset>
+        {feed.me.admin && (
+          <fieldset>
+            <legend className="mb-2 font-semibold">Peuvent aussi modifier ces réglages</legend>
+            <People list={feed.staff.filter((x) => x.id !== feed.me.id)} value={mgr} onChange={setMgr} />
+          </fieldset>
+        )}
       </div>
     </Dialog>
+  );
+}
+
+function People({ list, value, onChange }: { list: { id: string; name: string }[]; value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <div className="grid gap-1.5 sm:grid-cols-2">
+      {list.map((x) => (
+        <label key={x.id} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 text-sm">
+          <input type="checkbox" className="h-4 w-4 accent-[var(--color-brand)]" checked={value.includes(x.id)} onChange={() => onChange(value.includes(x.id) ? value.filter((y) => y !== x.id) : [...value, x.id])} />
+          {x.name}
+        </label>
+      ))}
+    </div>
   );
 }
