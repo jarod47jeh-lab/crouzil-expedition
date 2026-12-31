@@ -110,7 +110,7 @@ export function DeskView({ initial }: { initial: FieldFeed }) {
             )}
             {me.staff && (
               <>
-                {me.admin && (
+                {me.manager && (
                   <Button variant="outline" onClick={() => go({ vue: "commercial" })}>
                     <Smartphone className="h-4 w-4" /> Voir l&apos;appli des commerciaux
                   </Button>

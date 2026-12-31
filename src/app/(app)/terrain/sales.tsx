@@ -27,7 +27,9 @@ const chipOn = (on: boolean) => cn(chip, on ? "border-ink bg-ink text-bg" : "bor
 /** Écran du commercial. « embedded » : aperçu dans l'écran du dépôt. */
 export function SalesView({ initial, embedded }: { initial: FieldFeed; embedded?: boolean }) {
   const { feed, now, reload, act, busy } = useFeed(initial);
-  const { get, go } = useView();
+  const { get, go: goto } = useView();
+  // ouvert depuis le dépôt, chaque écran doit garder la vue « commercial » dans l'adresse, sinon on retombe sur le dépôt
+  const go: typeof goto = embedded ? (p, replace) => goto({ vue: "commercial", ...p }, replace) : goto;
   const [queue, setQueue] = useState<Queued[]>([]);
   const me = feed.me.id;
 
