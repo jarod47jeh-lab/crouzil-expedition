@@ -152,6 +152,8 @@ export function readEvent(x: unknown, now: number): HelperEvent | string {
       return "Saisie illisible.";
   }
 }
+/** Champ concerné quand checkHours refuse, pour y montrer le message */
+export const badField = (h: Hours) => (h.end_min > h.start_min && h.pause_min >= h.end_min - h.start_min ? "pause" : "end");
 export function checkHours(h: Hours, date: string, now: number): string | null {
   if (h.end_min <= h.start_min) return "La fin doit être après le début.";
   if (h.pause_min >= h.end_min - h.start_min) return "La pause est plus longue que la journée.";

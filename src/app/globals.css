@@ -141,6 +141,13 @@ textarea.field {
   border-color: var(--brand);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
 }
+.field[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+/* Téléphone des aides : la barre du bas ne cache pas l'élément sélectionné au clavier */
+html:has(.bottom-bar) {
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
 
 }
 

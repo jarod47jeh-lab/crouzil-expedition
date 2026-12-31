@@ -15,7 +15,7 @@ import { buildPeriodWorkbook } from "@/lib/exports/aides";
 import { downloadWorkbook } from "@/lib/exports/workbook";
 import { cn, plural } from "@/lib/utils";
 import { PeriodPicker } from "./picker";
-import { Marks, marks, STATE, sum, type DeskDay } from "./view";
+import { keepPerson, Marks, marks, STATE, sum, type DeskDay } from "./view";
 
 export interface PeriodPerson {
   id: string;
@@ -26,6 +26,10 @@ export interface PeriodPerson {
 
 export function PeriodView({ people, from, to, today, rule, selected }: { people: PeriodPerson[]; from: string; to: string; today: string; rule: PauseRule; selected?: string }) {
   const [sel, setSel] = useState(selected);
+  const pick = (id: string) => {
+    setSel(id);
+    keepPerson(id);
+  };
   const [busy, setBusy] = useState(false);
   const p = people.find((x) => x.id === sel) || people[0];
   const all = people.flatMap((x) => x.days);
@@ -99,7 +103,7 @@ export function PeriodView({ people, from, to, today, rule, selected }: { people
                   const n = q.days.filter((d) => d.end_min != null).length;
                   const w = weeksOf(q);
                   return (
-                    <tr key={q.id} onClick={() => setSel(q.id)} className={cn("cursor-pointer border-b border-line last:border-0", q.id === p.id ? "bg-brand/5" : "hover:bg-surface-2/50")}>
+                    <tr key={q.id} onClick={() => pick(q.id)} className={cn("cursor-pointer border-b border-line last:border-0", q.id === p.id ? "bg-brand/5" : "hover:bg-surface-2/50")}>
                       <td className="px-4 py-3">
                         <button type="button" aria-pressed={q.id === p.id} className="text-left font-medium">
                           {q.name}

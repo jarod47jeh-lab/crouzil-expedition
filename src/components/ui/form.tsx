@@ -1,10 +1,15 @@
 import { cn } from "@/lib/utils";
 
-export function Field({ label, hint, className, children, full }: { label: string; hint?: string; className?: string; children: React.ReactNode; full?: boolean }) {
+export function Field({ label, hint, error, className, children, full }: { label: string; hint?: string; error?: string | false; className?: string; children: React.ReactNode; full?: boolean }) {
   return (
     <label className={cn("flex min-w-0 flex-col gap-1.5", full && "sm:col-span-2", className)}>
       <span className="text-[13px] font-semibold text-ink/85">{label}</span>
       {children}
+      {error && (
+        <span role="alert" className="text-sm text-bad">
+          {error}
+        </span>
+      )}
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </label>
   );

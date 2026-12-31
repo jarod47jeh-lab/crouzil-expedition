@@ -6,10 +6,11 @@ import { Logo } from "@/components/app/logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { SignaturePad, type PadHandle } from "@/components/ui/signature-pad";
 import type { CodeResult, HelperState } from "@/lib/aides-server";
-import { checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, paris, shift, SIGN_FROM, weekLabel, weekTotal, workOf, type HelperDay, type Trip } from "@/lib/domain/aides";
+import { badField, checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, paris, shift, SIGN_FROM, weekLabel, weekTotal, workOf, type HelperDay, type Trip } from "@/lib/domain/aides";
 import { fmtDur } from "@/lib/domain/worktime";
 import { cn } from "@/lib/utils";
 import { Reminder } from "./reminder";
@@ -131,6 +132,10 @@ function Hours({ view, now, push, waiting, token }: Pick<H, "now" | "push" | "wa
   const [mode, setMode] = useState<Mode>({ k: "day" });
   const [week, setWeek] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
+  // des heures en cours de saisie : demander avant de quitter l'écran
+  const dirty = useRef(false);
+  const [leave, setLeave] = useState<(() => void) | null>(null);
+  const guard = (f: () => void) => (dirty.current ? setLeave(() => f) : f());
   // ouverte depuis le rappel du vendredi : directement sur la semaine
   useEffect(() => {
     const open = () => {
@@ -214,7 +219,7 @@ function Hours({ view, now, push, waiting, token }: Pick<H, "now" | "push" | "wa
             </div>
           ))}
         {mode.k === "edit" ? (
-          <Edit {...p} date={mode.date} back={() => setMode({ k: mode.back })} />
+          <Edit {...p} dirty={dirty} guard={guard} date={mode.date} back={() => setMode({ k: mode.back })} />
         ) : mode.k === "sign" ? (
           <Sign {...p} monday={monday} />
         ) : mode.k === "week" ? (
@@ -224,7 +229,31 @@ function Hours({ view, now, push, waiting, token }: Pick<H, "now" | "push" | "wa
         )}
         {(mode.k === "day" || mode.k === "week") && <Reminder token={token} />}
       </div>
-      <nav className="sticky bottom-0 -mx-4 grid grid-cols-2 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+      <Dialog
+        open={!!leave}
+        onClose={() => setLeave(null)}
+        title="Abandonner la saisie ?"
+        footer={
+          <>
+            <Button variant="outline" className="press h-11" onClick={() => setLeave(null)}>
+              Continuer la saisie
+            </Button>
+            <Button
+              variant="danger"
+              className="press h-11"
+              onClick={() => {
+                leave?.();
+                setLeave(null);
+              }}
+            >
+              Abandonner
+            </Button>
+          </>
+        }
+      >
+        <p>Les heures que tu viens de taper ne sont pas enregistrées.</p>
+      </Dialog>
+      <nav className="bottom-bar sticky bottom-0 -mx-4 grid grid-cols-2 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
         {(
           [
             ["day", "Aujourd'hui", Clock],
@@ -235,10 +264,12 @@ function Hours({ view, now, push, waiting, token }: Pick<H, "now" | "push" | "wa
             key={k}
             type="button"
             aria-current={tab === k ? "page" : undefined}
-            onClick={() => {
-              setWeek(null);
-              setMode({ k });
-            }}
+            onClick={() =>
+              guard(() => {
+                setWeek(null);
+                setMode({ k });
+              })
+            }
             className={cn("press grid h-16 place-items-center content-center gap-1 text-[13px] font-medium", tab === k ? "text-brand" : "text-muted")}
           >
             <Icon className="h-5 w-5" /> {l}
@@ -259,7 +290,7 @@ interface P {
 }
 
 /** Chauffeur, camion et tournée, repris de la dernière journée */
-function useTrip(view: HelperState, from?: Trip) {
+function useTrip(view: HelperState, from?: Trip, error?: string) {
   const last = from ?? view.days.at(-1);
   const known = !last || view.drivers.includes(last.driver);
   const [driver, setDriver] = useState(known ? (last?.driver ?? "") : OTHER);
@@ -270,12 +301,12 @@ function useTrip(view: HelperState, from?: Trip) {
   const value: Trip = { driver: (driver === OTHER ? other : driver).trim(), truck: truck || null, tour: tour.trim() || null };
   const fields = (
     <>
-      <Field label="Chauffeur">
-        <Select className={F} name="driver" value={driver} onChange={(e) => setDriver(e.target.value)} placeholder="Choisir le chauffeur" options={[...view.drivers, [OTHER, "Autre chauffeur"]]} />
+      <Field label="Chauffeur" error={driver !== OTHER && error}>
+        <Select className={F} name="driver" aria-invalid={(driver !== OTHER && !!error) || undefined} value={driver} onChange={(e) => setDriver(e.target.value)} placeholder="Choisir le chauffeur" options={[...view.drivers, [OTHER, "Autre chauffeur"]]} />
       </Field>
       {driver === OTHER && (
-        <Field label="Nom du chauffeur">
-          <Input className={F} name="other" value={other} maxLength={80} onChange={(e) => setOther(e.target.value)} />
+        <Field label="Nom du chauffeur" error={error}>
+          <Input className={F} name="other" aria-invalid={!!error || undefined} value={other} maxLength={80} onChange={(e) => setOther(e.target.value)} />
         </Field>
       )}
       <Field label="Camion">
@@ -286,7 +317,7 @@ function useTrip(view: HelperState, from?: Trip) {
       </Field>
     </>
   );
-  return { value, fields };
+  return { value, fields, field: driver === OTHER ? "other" : "driver" };
 }
 
 const Line = ({ l, children }: { l: string; children: React.ReactNode }) => (
@@ -435,26 +466,48 @@ const PAUSES: [string, string][] = [["0", "Aucune"], ...[15, 20, 30, 45, 60, 90]
 const toInput = (n: number | null | undefined) => (n == null ? "" : `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`);
 const fromInput = (s: string) => (/^\d{2}:\d{2}/.test(s) ? Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)) : null);
 
-function Edit({ view, act, now, date, back }: P & { date: string; back: () => void }) {
+function Edit({ view, act, now, date, back, dirty, guard }: P & { date: string; back: () => void; dirty: React.RefObject<boolean>; guard: (f: () => void) => void }) {
   const d = view.days.find((x) => x.date === date);
-  const trip = useTrip(view, d);
+  const [error, setError] = useState<{ f: string; t: string } | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const trip = useTrip(view, d, error?.f === "driver" || error?.f === "other" ? error.t : undefined);
   const [a, setA] = useState(toInput(d?.start_min));
   const [b, setB] = useState(toInput(d?.end_min));
   const [n, setN] = useState(String(d?.pause_min ?? 0));
-  const [error, setError] = useState("");
+  const now_ = JSON.stringify([a, b, n, trip.value]);
+  const [first] = useState(now_);
+  const changed = now_ !== first;
+  useEffect(() => {
+    dirty.current = changed;
+    if (!changed) return;
+    const k = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", k);
+    return () => {
+      dirty.current = false;
+      window.removeEventListener("beforeunload", k);
+    };
+  }, [changed, dirty]);
+  /** Message sous le champ concerné, qui reçoit le focus */
+  const refuse = (f: string, t: string) => {
+    setError({ f, t });
+    (form.current?.elements.namedItem(f) as HTMLElement | null)?.focus();
+  };
   const pauses = PAUSES.some(([v]) => v === n) ? PAUSES : [...PAUSES, [n, `${n} minutes`] as [string, string]].sort((x, y) => Number(x[0]) - Number(y[0]));
   const save = () => {
     const start_min = fromInput(a), end_min = fromInput(b);
-    if (start_min == null || end_min == null) return setError("Indique les deux heures.");
-    if (!trip.value.driver) return setError("Indique ton chauffeur.");
+    if (start_min == null || end_min == null) return refuse(start_min == null ? "start" : "end", "Indique les deux heures.");
+    if (!trip.value.driver) return refuse(trip.field, "Indique ton chauffeur.");
     const h = { start_min, end_min, pause_min: Number(n) };
     const err = checkHours(h, date, now);
-    if (err) return setError(err);
+    if (err) return refuse(badField(h), err);
     if (act({ kind: "save", date, ...trip.value, ...h }, "Heures enregistrées")) back();
   };
   return (
     <form
+      ref={form}
+      noValidate
       className="grid gap-4"
+      onChange={() => setError(null)}
       onSubmit={(e) => {
         e.preventDefault();
         save();
@@ -462,27 +515,22 @@ function Edit({ view, act, now, date, back }: P & { date: string; back: () => vo
     >
       <h2 className="text-xl">{dayLong(date)}</h2>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Prise en charge">
-          <Input className={cn(F, "tabular")} type="time" name="start" value={a} onChange={(e) => setA(e.target.value)} />
+        <Field label="Prise en charge" error={error?.f === "start" && error.t}>
+          <Input aria-invalid={error?.f === "start" || undefined} className={cn(F, "tabular")} type="time" name="start" value={a} onChange={(e) => setA(e.target.value)} />
         </Field>
-        <Field label="Fin de tournée">
-          <Input className={cn(F, "tabular")} type="time" name="end" value={b} onChange={(e) => setB(e.target.value)} />
+        <Field label="Fin de tournée" error={error?.f === "end" && error.t}>
+          <Input aria-invalid={error?.f === "end" || undefined} className={cn(F, "tabular")} type="time" name="end" value={b} onChange={(e) => setB(e.target.value)} />
         </Field>
       </div>
-      <Field label="Pause">
-        <Select className={F} name="pause" value={n} onChange={(e) => setN(e.target.value)} options={pauses} />
+      <Field label="Pause" error={error?.f === "pause" && error.t}>
+        <Select aria-invalid={error?.f === "pause" || undefined} className={F} name="pause" value={n} onChange={(e) => setN(e.target.value)} options={pauses} />
       </Field>
       {trip.fields}
       <p className="text-sm text-muted">Ton responsable verra que ces heures ont été saisies ou corrigées à la main.</p>
-      {error && (
-        <p role="alert" className="rounded-xl bg-bad/10 px-3 py-2.5 text-bad">
-          {error}
-        </p>
-      )}
       <Button type="submit" className={BIG}>
         Enregistrer
       </Button>
-      <Button type="button" variant="ghost" className={cn(MID, "text-brand")} onClick={back}>
+      <Button type="button" variant="ghost" className={cn(MID, "text-brand")} onClick={() => guard(back)}>
         Annuler
       </Button>
     </form>

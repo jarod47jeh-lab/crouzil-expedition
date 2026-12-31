@@ -2,20 +2,20 @@
 import { Check, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, FileUp, KeyRound, Link2Off, MessageSquareWarning, Pencil, Plus, Smartphone, Trash2, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { usePerms } from "@/components/app/perms-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, Empty } from "@/components/ui/card";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCancel } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Kpi } from "@/components/ui/kpi";
 import { PageHeader } from "@/components/ui/page-header";
 import { addDay, askFix, deleteDay, getHelperLink, saveDay, setAccess, validateWeek } from "@/lib/actions/aides";
 import type { ActionResult } from "@/lib/actions/crud";
 import type { Tone } from "@/lib/domain/constants";
-import { checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, onPaper, shift, SIGN_FROM, weekLabel, weekState, weekTotal, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
+import { badField, checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, onPaper, shift, SIGN_FROM, weekLabel, weekState, weekTotal, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
 import { fmtDur } from "@/lib/domain/worktime";
 import { buildHelpersWorkbook, downloadHelperPdf } from "@/lib/exports/aides";
 import { downloadWorkbook } from "@/lib/exports/workbook";
@@ -52,6 +52,12 @@ export const STATE: Record<ReturnType<typeof weekState>, { label: string; tone: 
   none: { label: "Rien de saisi", tone: "muted" },
 };
 const when = (s: string) => new Date(s).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+/** Garde la personne choisie dans l'adresse, sans recharger la page */
+export const keepPerson = (id: string) => {
+  const u = new URL(location.href);
+  u.searchParams.set("aide", id);
+  window.history.replaceState(null, "", u);
+};
 export const sum = (d: HelperDay[]) => d.reduce((n, x) => n + (x.end_min == null ? 0 : workOf(x)), 0);
 /** Remarques sur une journée, dans l'ordre d'importance */
 export function marks(d: HelperDay, today: string, rule: PauseRule): { t: string; tone: Tone }[] {
@@ -69,11 +75,16 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
   const [sel, setSel] = useState(selected);
   // un lien « à valider » ouvre directement la bonne personne
   useEffect(() => setSel(selected), [selected, monday]);
+  const pick = (id: string) => {
+    setSel(id);
+    keepPerson(id);
+  };
   const [busy, setBusy] = useState(false);
   const [add, setAdd] = useState<NewDay | null>(null);
   const [load, setLoad] = useState(false);
   const p = people.find((x) => x.id === sel) || people[0];
   const current = mondayOf(today);
+  const who = p ? `&aide=${p.id}` : "";
   const all = Array.from({ length: 7 }, (_, i) => shift(monday, i));
   const cols = all.filter((x, i) => i < 5 || people.some((q) => q.days.some((d) => d.date === x)));
   const last = cols.length > 5 ? all.indexOf(cols[cols.length - 1]) : 4;
@@ -146,16 +157,16 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Link className={nav} href={`/aides-chauffeurs?semaine=${shift(monday, -7)}`} aria-label="Semaine précédente">
+        <Link className={nav} href={`/aides-chauffeurs?semaine=${shift(monday, -7)}${who}`} aria-label="Semaine précédente">
           <ChevronLeft className="h-4 w-4" />
         </Link>
         <p className="min-w-0 px-1 font-medium">Semaine {weekLabel(monday, last)}</p>
         {monday < current && (
           <>
-            <Link className={nav} href={`/aides-chauffeurs?semaine=${shift(monday, 7)}`} aria-label="Semaine suivante">
+            <Link className={nav} href={`/aides-chauffeurs?semaine=${shift(monday, 7)}${who}`} aria-label="Semaine suivante">
               <ChevronRight className="h-4 w-4" />
             </Link>
-            <Link className="inline-flex min-h-10 items-center px-2 text-sm text-brand hover:underline" href="/aides-chauffeurs">
+            <Link className="inline-flex min-h-10 items-center px-2 text-sm text-brand hover:underline" href={`/aides-chauffeurs${p ? `?aide=${p.id}` : ""}`}>
               Cette semaine
             </Link>
           </>
@@ -196,7 +207,7 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
                   {people.map((q) => {
                     const s = STATE[weekState(q.week, q.days)];
                     return (
-                      <tr key={q.id} onClick={() => setSel(q.id)} className={cn("cursor-pointer border-b border-line align-top last:border-0", q.id === p.id ? "bg-brand/5" : "hover:bg-surface-2/50")}>
+                      <tr key={q.id} onClick={() => pick(q.id)} className={cn("cursor-pointer border-b border-line align-top last:border-0", q.id === p.id ? "bg-brand/5" : "hover:bg-surface-2/50")}>
                         <td className="px-4 py-3">
                           <button type="button" aria-pressed={q.id === p.id} className="text-left font-medium">
                             {q.name}
@@ -233,7 +244,7 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
                 const s = STATE[weekState(q.week, q.days)];
                 return (
                   <li key={q.id}>
-                    <button type="button" aria-pressed={q.id === p.id} onClick={() => setSel(q.id)} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left", q.id === p.id && "bg-brand/5")}>
+                    <button type="button" aria-pressed={q.id === p.id} onClick={() => pick(q.id)} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left", q.id === p.id && "bg-brand/5")}>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{q.name}</span>
                         <Badge tone={s.tone} className="mt-1">
@@ -257,7 +268,7 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
           <TeamCharts history={history} people={people.map((x) => ({ name: x.name, min: sum(x.days) }))} week={weekLabel(monday, last)} />
         </>
       )}
-      {add && <DayDialog key={add.employee + add.date} people={people} employee={add.employee} date={add.date} today={today} drivers={drivers} trucks={trucks} onClose={() => setAdd(null)} onSaved={setSel} />}
+      {add && <DayDialog key={add.employee + add.date} people={people} employee={add.employee} date={add.date} today={today} drivers={drivers} trucks={trucks} onClose={() => setAdd(null)} onSaved={pick} />}
       {load && <ImportDialog people={people} monday={monday} onClose={() => setLoad(false)} />}
     </>
   );
@@ -434,14 +445,13 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
       </Dialog>
       <Dialog
         open={ask}
-        onClose={() => setAsk(false)}
+        dirty={!!text.trim()}
+        onClose={() => (setAsk(false), setText(""))}
         title="Demander une correction"
         subtitle={`${p.name}, semaine ${weekLabel(monday, last)}`}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setAsk(false)}>
-              Annuler
-            </Button>
+            <DialogCancel />
             <Button loading={pending} disabled={!text.trim()} onClick={() => run(() => askFix(p.id, monday, text), "Demande envoyée", () => (setAsk(false), setText("")))}>
               Envoyer la demande
             </Button>
@@ -463,23 +473,33 @@ const fromInput = (s: string) => (/^\d{2}:\d{2}/.test(s) ? Number(s.slice(0, 2))
 function DayDialog({ people, employee, date, d, today, drivers, trucks, onClose, onSaved }: { people: Person[]; employee: string; date: string; d?: DeskDay; today: string; drivers: string[]; trucks: string[]; onClose: () => void; onSaved?: (employee: string) => void }) {
   const { pending, run } = useAction();
   const router = useRouter();
-  const [v, setV] = useState({ employee, date, start: toInput(d?.start_min ?? null), end: toInput(d?.end_min ?? null), pause: d ? String(d.pause_min) : "", driver: d?.driver || "", truck: d?.truck || "", tour: d?.tour || "" });
+  const form = useRef<HTMLFormElement>(null);
+  const formId = useId();
+  const [first] = useState({ employee, date, start: toInput(d?.start_min ?? null), end: toInput(d?.end_min ?? null), pause: d ? String(d.pause_min) : "", driver: d?.driver || "", truck: d?.truck || "", tour: d?.tour || "" });
+  const [v, setV] = useState(first);
   const p = people.find((x) => x.id === v.employee) || people[0];
   const signed = p.week?.signed_at && p.week.monday >= SIGN_FROM && mondayOf(v.date || date) === mondayOf(date);
-  const [error, setError] = useState("");
-  const bind = (k: keyof typeof v) => ({ name: k, value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value }) });
+  const [error, setError] = useState<{ f: string; t: string } | null>(null);
+  /** Message sous le champ concerné, qui reçoit le focus */
+  const refuse = (f: keyof typeof v, t: string) => {
+    setError({ f, t });
+    (form.current?.elements.namedItem(f) as HTMLElement | null)?.focus();
+  };
+  const says = (k: keyof typeof v) => (error?.f === k ? error.t : undefined);
+  const bind = (k: keyof typeof v) => ({ name: k, value: v[k], "aria-invalid": error?.f === k || undefined, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value }) });
   const save = () => {
-    if (!v.date) return setError("Indique la date.");
-    if (v.date > today) return setError("Cette journée n'est pas encore arrivée.");
-    if (!d && p.days.some((x) => x.date === v.date)) return setError(`${p.name} a déjà des heures ce jour-là. Ferme cette fenêtre et utilise « Modifier ».`);
+    if (pending) return;
+    if (!v.date) return refuse("date", "Indique la date.");
+    if (v.date > today) return refuse("date", "Cette journée n'est pas encore arrivée.");
+    if (!d && p.days.some((x) => x.date === v.date)) return refuse("date", `${p.name} a déjà des heures ce jour-là. Ferme cette fenêtre et utilise « Modifier ».`);
     const start_min = fromInput(v.start), end_min = fromInput(v.end);
-    if (start_min == null || end_min == null) return setError("Indique les deux heures.");
-    if (!/^\d{1,3}$/.test(v.pause.trim())) return setError("Indique la pause en minutes, 0 s'il n'y en a pas.");
-    if (!v.driver.trim()) return setError("Indique le chauffeur.");
+    if (start_min == null || end_min == null) return refuse(start_min == null ? "start" : "end", "Indique les deux heures.");
+    if (!/^\d{1,3}$/.test(v.pause.trim())) return refuse("pause", "Indique la pause en minutes, 0 s'il n'y en a pas.");
+    if (!v.driver.trim()) return refuse("driver", "Indique le chauffeur.");
     const h = { start_min, end_min, pause_min: Number(v.pause) };
     const err = checkHours(h, v.date, Date.now());
-    if (err) return setError(err);
-    setError("");
+    if (err) return refuse(badField(h), err);
+    setError(null);
     const full = { ...h, driver: v.driver.trim(), truck: v.truck.trim() || null, tour: v.tour.trim() || null };
     if (d) return run(() => saveDay(p.id, d.date, d.version, full), "Journée modifiée", onClose);
     run(() => addDay(p.id, v.date, full), "Journée ajoutée", () => {
@@ -492,68 +512,73 @@ function DayDialog({ people, employee, date, d, today, drivers, trucks, onClose,
   return (
     <Dialog
       open
+      dirty={JSON.stringify(v) !== JSON.stringify(first)}
       onClose={onClose}
       title={d ? "Modifier la journée" : "Ajouter une journée"}
       subtitle={d ? `${p.name}, ${dayLong(d.date)}` : "Pour des heures qui n'ont pas été saisies sur le téléphone"}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            Annuler
-          </Button>
-          <Button loading={pending} onClick={save}>
+          <DialogCancel />
+          <Button type="submit" form={formId} loading={pending}>
             {d ? "Enregistrer" : "Ajouter la journée"}
           </Button>
         </>
       }
     >
-      {!d && (
-        <div className="mb-4 grid gap-4 sm:grid-cols-2">
-          <Field label="Aide-chauffeur">
-            <Select options={people.map((x): [string, string] => [x.id, x.name])} {...bind("employee")} />
+      <form
+        ref={form}
+        id={formId}
+        noValidate
+        onChange={() => setError(null)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        {!d && (
+          <div className="mb-4 grid gap-4 sm:grid-cols-2">
+            <Field label="Aide-chauffeur">
+              <Select options={people.map((x): [string, string] => [x.id, x.name])} {...bind("employee")} />
+            </Field>
+            <Field label="Date" error={says("date")}>
+              <Input type="date" max={today} className="tabular" {...bind("date")} />
+            </Field>
+          </div>
+        )}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Prise en charge" error={says("start")}>
+            <Input type="time" className="tabular" {...bind("start")} />
           </Field>
-          <Field label="Date">
-            <Input type="date" max={today} className="tabular" {...bind("date")} />
+          <Field label="Fin de tournée" error={says("end")}>
+            <Input type="time" className="tabular" {...bind("end")} />
+          </Field>
+          <Field label="Pause, en minutes" error={says("pause")}>
+            <Input inputMode="numeric" className="tabular" {...bind("pause")} />
+          </Field>
+          <Field label="Chauffeur" error={says("driver")}>
+            <Input maxLength={80} list="helper-drivers" autoComplete="off" {...bind("driver")} />
+          </Field>
+          <Field label="Camion">
+            <Input maxLength={80} list="helper-trucks" autoComplete="off" {...bind("truck")} />
+          </Field>
+          <Field label="N° de tournée">
+            <Input maxLength={20} {...bind("tour")} />
           </Field>
         </div>
-      )}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Prise en charge">
-          <Input type="time" className="tabular" {...bind("start")} />
-        </Field>
-        <Field label="Fin de tournée">
-          <Input type="time" className="tabular" {...bind("end")} />
-        </Field>
-        <Field label="Pause, en minutes">
-          <Input inputMode="numeric" className="tabular" {...bind("pause")} />
-        </Field>
-        <Field label="Chauffeur">
-          <Input maxLength={80} list="helper-drivers" autoComplete="off" {...bind("driver")} />
-        </Field>
-        <Field label="Camion">
-          <Input maxLength={80} list="helper-trucks" autoComplete="off" {...bind("truck")} />
-        </Field>
-        <Field label="N° de tournée">
-          <Input maxLength={20} {...bind("tour")} />
-        </Field>
-      </div>
-      <datalist id="helper-drivers">
-        {drivers.map((x) => (
-          <option key={x} value={x} />
-        ))}
-      </datalist>
-      <datalist id="helper-trucks">
-        {trucks.map((x) => (
-          <option key={x} value={x} />
-        ))}
-      </datalist>
-      {error && (
-        <p role="alert" className="mt-4 rounded-xl bg-bad/10 px-3 py-2.5 text-sm text-bad">
-          {error}
+        <datalist id="helper-drivers">
+          {drivers.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+        <datalist id="helper-trucks">
+          {trucks.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+        <p className="mt-4 text-sm text-muted">
+          {d ? "L'heure d'origine et ton nom restent visibles, ici et sur son téléphone." : "Ton nom s'affichera ici à côté de la journée."} {signed && "La semaine est déjà signée : il faudra la signer à nouveau."}
         </p>
-      )}
-      <p className="mt-4 text-sm text-muted">
-        {d ? "L'heure d'origine et ton nom restent visibles, ici et sur son téléphone." : "Ton nom s'affichera ici à côté de la journée."} {signed && "La semaine est déjà signée : il faudra la signer à nouveau."}
-      </p>
+      </form>
     </Dialog>
   );
 }
