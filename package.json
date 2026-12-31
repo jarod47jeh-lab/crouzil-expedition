@@ -12,9 +12,9 @@
     "import:artifact": "tsx scripts/import-artifact.ts"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
     "@fontsource-variable/bricolage-grotesque": "^5.2.8",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@fontsource/ibm-plex-sans": "^5.2.6",
+    "@fontsource-variable/manrope": "^6.0.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@supabase/ssr": "^0.6.1",

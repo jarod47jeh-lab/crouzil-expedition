@@ -3,10 +3,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  /* une seule famille pour l interface, titres compris ; les chiffres en mono, comme sur une étiquette de palette */
-  --font-display: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+  --font-sans: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+  /* une seule famille pour l'interface, titres et chiffres compris */
+  --font-display: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", monospace;
+  --radius-lg: 0.7rem;
+  --radius-xl: 0.9rem;
+  --radius-2xl: 1.25rem;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --color-bg: var(--bg);
@@ -16,6 +19,8 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-brand: var(--brand);
+  /* le rouge des textes est plus clair que celui des boutons en sombre, pour rester lisible */
+  --text-color-brand: var(--brand-text);
   --color-brand-ink: var(--brand-ink);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
@@ -30,13 +35,14 @@
 }
 
 :root {
-  --bg: #f6f4f1;
+  --bg: #f5efe8;
   --surface: #ffffff;
-  --surface-2: #f1ede8;
+  --surface-2: #f5ede5;
   --ink: #1f1a17;
-  --muted: #6f6560;
-  --line: #e8e2db;
+  --muted: #6b5d56;
+  --line: #e9ddd2;
   --brand: #ce0013;
+  --brand-text: #c00012;
   --brand-ink: #ffffff;
   --ok: #1f8a43;
   --warn: #c26a00;
@@ -46,32 +52,60 @@
   /* couleurs du dépôt : racks bleu marine et orange */
   --navy: #1c2f5c;
   --amber: #e8731a;
+  --glass: rgb(255 251 246 / 0.9);
+  --glass-line: rgb(90 45 30 / 0.14);
+  --tile: rgb(120 60 40 / 0.06);
+  --track: rgb(120 60 40 / 0.14);
+  --on: #2a1916;
+  --on-ink: #ffffff;
+  --s1: #ce0013;
+  --s2: #3a2622;
+  --s3: #c97a12;
+  --s4: #4a78d0;
+  --bar: linear-gradient(#e3a3a3, #c98586);
+  --bar-on: linear-gradient(#e2202f, #ae0010);
   color-scheme: light;
 }
 
 .dark {
-  --bg: #121011;
-  --surface: #1c1819;
-  --surface-2: #262022;
-  --ink: #f3ecec;
-  --muted: #ada2a4;
-  --line: #352d2f;
-  --brand: #f0404f;
-  --brand-ink: #2a0508;
-  --ok: #3fb562;
-  --warn: #f2a33a;
-  --bad: #f0665a;
-  --info: #6c9df5;
-  --violet: #a98bf0;
-  --navy: #7d98d8;
-  --amber: #f39a4c;
+  --bg: #120b0a;
+  --surface: #1f1513;
+  --surface-2: #2c1f1c;
+  --ink: #f8efe8;
+  --muted: #c3b0a6;
+  --line: #3d2d28;
+  --brand: #d91a2c;
+  --brand-text: #ff8086;
+  --brand-ink: #ffffff;
+  --ok: #6fce8d;
+  --warn: #f7b25c;
+  --bad: #ff8278;
+  --info: #8fb4f7;
+  --violet: #bda5f5;
+  --navy: #9db3e6;
+  --amber: #f3a25a;
+  --glass: rgb(31 19 17 / 0.86);
+  --glass-line: rgb(255 226 212 / 0.14);
+  --tile: rgb(255 226 212 / 0.07);
+  --track: rgb(255 226 212 / 0.14);
+  --on: #fff6ee;
+  --on-ink: #241614;
+  /* courbes et anneaux : une couleur par personne, toujours dans cet ordre */
+  --s1: #ef3f4c;
+  --s2: #fbe6d3;
+  --s3: #d08a35;
+  --s4: #7d98d8;
+  --bar: linear-gradient(#a5434a, #5e2226);
+  --bar-on: linear-gradient(#ff6a70, #d3172a);
   color-scheme: dark;
 }
 
-html,
-body {
+html {
   background: var(--bg);
+}
+body {
   color: var(--ink);
+  isolation: isolate;
 }
 
 body {
@@ -83,14 +117,13 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
 .tabular {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
 }
 
 ::selection {
@@ -123,7 +156,7 @@ h3 {
 .field {
   width: 100%;
   min-height: 2.5rem;
-  border-radius: 0.5rem;
+  border-radius: 0.7rem;
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
@@ -149,6 +182,65 @@ html:has(.bottom-bar) {
   scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
+}
+
+/* Nouveau cadre : panneaux posés sur la vue du dépôt */
+@layer components {
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--glass-line);
+    border-radius: 1.25rem;
+    box-shadow: 0 18px 44px rgb(20 8 5 / 0.22);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .tile {
+    background: var(--tile);
+    border: 1px solid var(--track);
+    border-radius: 0.95rem;
+  }
+  .depot-bg {
+    position: absolute;
+    inset: 0 0 auto;
+    height: max(100dvh, 780px);
+    z-index: -1;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bg) 62%, transparent), transparent 30%, transparent 62%, var(--bg)),
+      url(/depot/jour.webp) 72% 0 / cover;
+  }
+  .dark .depot-bg {
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg) 62%, transparent), transparent 30%, transparent 62%, var(--bg)), url(/depot/nuit.webp);
+  }
+  /* pages intérieures : la même vue, floue et très atténuée, pour lire sans gêne */
+  .depot-bg.soft {
+    position: fixed;
+    inset: 0;
+    height: auto;
+    background: linear-gradient(color-mix(in srgb, var(--bg) 80%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url(/depot/jour-flou.webp) center / cover;
+  }
+  .dark .depot-bg.soft {
+    background-image: linear-gradient(color-mix(in srgb, var(--bg) 72%, transparent), color-mix(in srgb, var(--bg) 88%, transparent)), url(/depot/nuit-flou.webp);
+  }
+  /* le contenu qui défile s'efface sous l'en-tête */
+  .top-veil::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -10px;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    mask-image: linear-gradient(#000 72%, transparent);
+  }
+  .menu-pop {
+    transform-origin: var(--transform-origin);
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+  }
+  .menu-pop[data-starting-style],
+  .menu-pop[data-ending-style] {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
 }
 
 /* Mouvements des remontées terrain. Transitions, pas keyframes : elles repartent de l'état affiché si tout change en route. */

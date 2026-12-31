@@ -1,31 +1,31 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, LogOut, Menu, Moon, Search, Sun, UserRound, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Menu } from "@base-ui/react/menu";
+import { motion } from "motion/react";
+import { LogOut, Moon, Search, Sun, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/lib/actions/auth";
-import { ADMIN, SPACES, isActive, spaceOf, type Badge, type NavItem, type Space } from "./nav";
+import { ADMIN, HOME_TABS, SPACES, isActive, spaceOf, type Badge, type NavItem, type Space } from "./nav";
 import { Logo } from "./logo";
 import { CommandPalette } from "./command-palette";
 import { usePerms } from "./perms-context";
-import { QuickCreateButton, QuickCreateFab } from "./quick-create";
+import { MENU_ITEM, MENU_POPUP, QuickCreate } from "./quick-create";
 
 type Badges = Record<Badge, number>;
+const SLIDE = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
 
 export function Shell({ children, user, badges }: { children: React.ReactNode; user: { name: string; email: string }; badges: Badges }) {
   const path = usePathname();
   const perms = usePerms();
-  const visible = (m: NavItem["module"]) => !m || (m === "admin" ? perms.admin : perms.read(m));
-  const spaces = SPACES.map((s) => ({ ...s, items: s.items.filter((i) => visible(i.module)) })).filter((s) => s.items.length);
-  const admin = perms.admin ? ADMIN : null;
+  const allowed = (list: NavItem[]) => list.filter((i) => !i.module || (i.module === "admin" ? perms.admin : perms.read(i.module)));
+  const spaces = SPACES.map((s) => ({ ...s, items: allowed(s.items) })).filter((s) => s.items.length);
   const current = spaceOf(path);
-  const currentItems = spaces.find((s) => s.key === current?.key)?.items || (current?.key === "admin" ? ADMIN.items : []);
-  const [open, setOpen] = useState(false);
+  const home = path === "/";
+  const tabs = home ? allowed(HOME_TABS) : current?.key === "admin" ? allowed(ADMIN.items) : spaces.find((s) => s.key === current?.key)?.items || [];
   const [cmd, setCmd] = useState(false);
 
-  useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -37,231 +37,124 @@ export function Shell({ children, user, badges }: { children: React.ReactNode; u
     return () => document.removeEventListener("keydown", k);
   }, []);
 
-  const count = (s: Space) => s.items.reduce((n, i) => n + (i.badge ? badges[i.badge] : 0), 0);
-
-  const nav = (
-    <nav className="flex flex-col gap-6 px-3 pb-4" aria-label="Menu principal">
-      {spaces.map((s) => (
-        <SpaceGroup key={s.key} s={s} path={path} badges={badges} />
-      ))}
-      {admin && <AdminGroup path={path} />}
-    </nav>
-  );
-
-  const brand = (
-    <Link href="/" className="flex items-center gap-3 px-5 pt-5 pb-4">
-      <Logo className="h-10 w-10 shrink-0" />
-      <div className="min-w-0">
-        <p className="font-display text-base leading-tight font-medium">Espace Expédition</p>
-        <p className="text-xs text-muted">Crouzil Boissons · Ayguesvives</p>
-      </div>
-    </Link>
-  );
-
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-surface lg:flex">
-        {brand}
-        {nav}
-        <div className="mt-auto px-3 pb-4">
-          <UserBox user={user} />
+    <div className="relative min-h-dvh">
+      <div className={cn("depot-bg", !home && "soft")} aria-hidden />
+      <a href="#contenu" className="sr-only z-50 rounded-lg bg-brand px-4 py-2 text-brand-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
+        Aller au contenu
+      </a>
+
+      <header className="top-veil sticky top-0 z-30">
+        <div className="flex h-[76px] items-center gap-2 px-3 sm:gap-2.5 sm:px-4 lg:h-[88px]">
+          <Link href="/" className="flex shrink-0 items-center gap-3 rounded-xl" aria-label="Espace Expédition, accueil">
+            <Logo className="h-11 w-11" />
+            <span className="hidden text-[17px] font-semibold 2xl:inline">Espace Expédition</span>
+          </Link>
+          <Tabs items={tabs} path={path} badges={badges} className="glass mx-auto hidden min-w-0 lg:flex" />
+          <button
+            onClick={() => setCmd(true)}
+            aria-label="Rechercher"
+            title="Rechercher (Ctrl K)"
+            className="glass press flex h-12 min-w-0 flex-1 items-center gap-2.5 !rounded-full px-4 text-sm text-muted hover:text-ink lg:w-12 lg:flex-none lg:justify-center lg:px-0 2xl:w-52 2xl:justify-start 2xl:px-4"
+          >
+            <Search className="h-5 w-5 shrink-0" />
+            <span className="truncate lg:hidden 2xl:inline">Rechercher</span>
+          </button>
+          <QuickCreate />
+          <AccountMenu user={user} path={path} />
         </div>
-      </aside>
+        {tabs.length > 1 && <Tabs items={tabs} path={path} badges={badges} className="px-3 pb-2 lg:hidden" />}
+      </header>
 
-      {/* Menu complet sur téléphone (administration comprise) */}
-      <AnimatePresence>
-        {open && (
-          <div className="fixed inset-0 z-50 lg:hidden">
-            <motion.div className="absolute inset-0 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-            <motion.aside
-              className="absolute inset-y-0 left-0 flex w-[290px] flex-col overflow-y-auto bg-surface shadow-pop"
-              initial={{ x: -310 }}
-              animate={{ x: 0 }}
-              exit={{ x: -310 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="flex items-center justify-between pr-3">
-                {brand}
-                <button className="grid h-10 w-10 place-items-center rounded-xl hover:bg-surface-2" onClick={() => setOpen(false)} aria-label="Fermer le menu">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              {nav}
-              <div className="mt-auto px-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                <UserBox user={user} />
-              </div>
-            </motion.aside>
-          </div>
-        )}
-      </AnimatePresence>
+      <SpaceNav spaces={spaces} current={current?.key} badges={badges} />
 
-      <div className="min-w-0">
-        <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md">
-          <div className="flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-8">
-            <button className="grid h-10 w-10 shrink-0 place-items-center rounded-xl hover:bg-surface-2 lg:hidden" onClick={() => setOpen(true)} aria-label="Ouvrir le menu">
-              <Menu className="h-5 w-5" />
-            </button>
-            <Link href="/" className="shrink-0 lg:hidden" aria-label="Accueil">
-              <Logo className="h-9 w-9" />
-            </Link>
-            <button
-              onClick={() => setCmd(true)}
-              className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-sm text-muted transition-colors hover:border-ink/20 sm:max-w-md"
-            >
-              <Search className="h-4 w-4 shrink-0" />
-              <span className="truncate">
-                <span className="sm:hidden">Rechercher</span>
-                <span className="hidden sm:inline">Chercher un collaborateur, un client, un véhicule…</span>
-              </span>
-              <kbd className="tabular ml-auto hidden rounded border border-line bg-surface-2 px-1.5 text-[11px] sm:inline">Ctrl K</kbd>
-            </button>
-            <div className="ml-auto flex items-center gap-1.5">
-              <QuickCreateButton />
-              <ThemeToggle />
-              <Link href="/compte" className="grid h-10 w-10 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink lg:hidden" aria-label="Mon compte">
-                <UserRound className="h-5 w-5" />
-              </Link>
-            </div>
-          </div>
-          {/* Pages de l'espace courant, sur téléphone */}
-          {currentItems.length > 1 && (
-            <div className="flex gap-1.5 overflow-x-auto px-4 pb-2.5 [scrollbar-width:none] lg:hidden">
-              {currentItems.map((i) => {
-                const on = isActive(path, i.href);
-                const n = i.badge ? badges[i.badge] : 0;
-                return (
-                  <Link
-                    key={i.href}
-                    href={i.href}
-                    className={cn(
-                      "flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors",
-                      on ? "border-ink bg-ink text-bg" : "border-line bg-surface text-muted",
-                    )}
-                  >
-                    {i.label}
-                    {n > 0 && <span className={cn("tabular text-xs", on ? "text-bg/70" : "text-brand")}>{n}</span>}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </header>
-        <main className="mx-auto w-full max-w-[1360px] px-4 pt-5 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
-          <motion.div key={path} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
-            {children}
-          </motion.div>
-        </main>
-      </div>
-
-      {/* Barre d'onglets par espace, sur téléphone */}
-      <nav
-        aria-label="Espaces"
-        className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
-        style={{ gridTemplateColumns: `repeat(${spaces.length}, minmax(0,1fr))` }}
-      >
-        {spaces.map((s) => {
-          const on = current?.key === s.key;
-          const n = count(s);
-          return (
-            <Link key={s.key} href={s.items[0].href} className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on ? "text-brand" : "text-muted")}>
-              {on && <motion.span layoutId="tab-on" className="absolute top-0 h-[3px] w-10 rounded-b-full bg-brand" transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} />}
-              <span className="relative">
-                <s.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.2 : 1.8} />
-                {n > 0 && <span className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-brand px-1 text-center text-[10px] leading-4 text-brand-ink">{n}</span>}
-              </span>
-              <span className="max-w-full truncate px-0.5">{s.short}</span>
-            </Link>
-          );
-        })}
-      </nav>
-      {path !== "/signaler" && <QuickCreateFab />}
+      <main id="contenu" className={cn("px-3 pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-4 lg:pb-6 lg:pl-[122px]", !home && "lg:pt-4 lg:pr-6")}>
+        {/* sur l'accueil, pas de fondu d'ensemble : il couperait l'effet de verre des panneaux */}
+        <motion.div key={path} className={cn(!home && "mx-auto max-w-[1360px]")} initial={home ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SLIDE, duration: 0.3 }}>
+          {children}
+        </motion.div>
+      </main>
       <CommandPalette open={cmd} onClose={() => setCmd(false)} />
     </div>
   );
 }
 
-function NavLink({ i, path, badges, layout }: { i: NavItem; path: string; badges: Badges; layout: string }) {
-  const active = isActive(path, i.href);
-  const n = i.badge ? badges[i.badge] : 0;
-  return (
-    <li>
-      <Link
-        href={i.href}
-        aria-current={active ? "page" : undefined}
-        className={cn("relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors", active ? "text-brand" : "text-muted hover:bg-surface-2 hover:text-ink")}
-      >
-        {active && <motion.span layoutId={layout} className="absolute inset-0 rounded-lg bg-brand/8" transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} />}
-        <i.icon className="relative h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-        <span className={cn("relative flex-1 truncate", active && "font-medium")}>{i.label}</span>
-        {n > 0 && <span className="tabular relative rounded-md bg-brand/10 px-1.5 text-xs leading-5 text-brand">{n}</span>}
-      </Link>
-    </li>
-  );
-}
-
-function SpaceGroup({ s, path, badges }: { s: Space; path: string; badges: Badges }) {
-  return (
-    <div>
-      <p className="mb-2 flex items-center gap-2 px-3 text-xs text-muted">
-        <s.icon className="h-3.5 w-3.5" /> {s.title}
-      </p>
-      <ul className="grid gap-0.5">
-        {s.items.map((i) => (
-          <NavLink key={i.href} i={i} path={path} badges={badges} layout="nav-on" />
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function AdminGroup({ path }: { path: string }) {
-  const inside = ADMIN.items.some((i) => isActive(path, i.href));
-  const [open, setOpen] = useState(inside);
+/** Pages de l'espace courant */
+function Tabs({ items, path, badges, className }: { items: NavItem[]; path: string; badges: Badges; className?: string }) {
+  const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (inside) setOpen(true);
-  }, [inside]);
+    const el = ref.current?.querySelector<HTMLElement>("[aria-current]");
+    // garde l'onglet ouvert visible quand la rangée défile, sans bouger la page
+    if (el && ref.current) ref.current.scrollLeft = el.offsetLeft - (ref.current.clientWidth - el.offsetWidth) / 2;
+  }, [path]);
+  if (!items.length) return null;
   return (
-    <div className="border-t border-line pt-3">
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 rounded-lg px-3 py-1 text-xs text-muted/80 hover:text-ink">
-        <ADMIN.icon className="h-3.5 w-3.5" /> {ADMIN.title}
-        <ChevronDown className={cn("ml-auto h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mt-1 grid gap-0.5 overflow-hidden">
-            {ADMIN.items.map((i) => (
-              <NavLink key={i.href} i={i} path={path} badges={{ leaves: 0, repairs: 0, notes: 0, tasks: 0, field: 0, purchases: 0, hours: 0 }} layout="nav-on" />
-            ))}
-          </motion.ul>
-        )}
-      </AnimatePresence>
-    </div>
+    <nav ref={ref} aria-label="Pages" className={cn("relative flex gap-0.5 overflow-x-auto !rounded-full p-[5px] [scrollbar-width:none]", className)}>
+      {items.map((i) => {
+        const on = isActive(path, i.href);
+        const n = i.badge ? badges[i.badge] : 0;
+        return (
+          <Link
+            key={i.href}
+            href={i.href}
+            title={i.label}
+            aria-current={on ? "page" : undefined}
+            className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors lg:h-[42px]", on ? "bg-(--on) text-(--on-ink)" : "hover:bg-(--track)")}
+          >
+            <i.icon className="hidden h-[18px] w-[18px] xl:block" strokeWidth={1.75} />
+            {i.tab || i.label}
+            <Count n={n} />
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
-function UserBox({ user }: { user: { name: string; email: string } }) {
+/** Les cinq espaces : colonne d'icônes à gauche sur ordinateur, barre en bas sur téléphone */
+function SpaceNav({ spaces, current, badges }: { spaces: Space[]; current?: string; badges: Badges }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-line bg-bg p-2">
-      <Link href="/compte" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 hover:bg-surface-2">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-2 font-medium text-ink">{(user.name || user.email).charAt(0).toUpperCase()}</span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium">{user.name}</span>
-          <span className="block truncate text-xs text-muted">{user.email}</span>
-        </span>
-      </Link>
-      <form action={signOut}>
-        <button className="grid h-9 w-9 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-bad" title="Se déconnecter" aria-label="Se déconnecter">
-          <LogOut className="h-4 w-4" />
-        </button>
-      </form>
-    </div>
+    <nav
+      aria-label="Espaces"
+      className="glass fixed inset-x-2.5 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-40 grid auto-cols-fr grid-flow-col gap-0.5 !rounded-[30px] p-1.5 lg:inset-x-auto lg:top-1/2 lg:bottom-auto lg:left-4 lg:-translate-y-1/2 lg:grid-flow-row lg:gap-1 lg:!rounded-[38px]"
+    >
+      {spaces.map((s) => {
+        const on = current === s.key;
+        const n = s.items.reduce((t, i) => t + (i.badge ? badges[i.badge] : 0), 0);
+        return (
+          <Link
+            key={s.key}
+            href={s.items[0].href}
+            aria-current={on ? "true" : undefined}
+            className={cn("relative grid h-14 min-w-0 content-center justify-items-center gap-1 rounded-3xl text-[11.5px] font-semibold transition-colors lg:h-[66px] lg:w-[74px] lg:rounded-[30px] lg:text-xs", on ? "text-(--on-ink)" : "hover:bg-(--track)")}
+          >
+            {on && <motion.span layoutId="space-on" className="absolute inset-0 rounded-[inherit] bg-(--on)" transition={SLIDE} />}
+            <s.icon className="relative h-5 w-5" strokeWidth={1.75} />
+            <span className="relative max-w-full truncate">{s.short}</span>
+            <Count n={n} className="absolute top-1 left-[calc(50%+6px)]" />
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
-function ThemeToggle() {
-  const [dark, setDark] = useState<boolean | null>(null);
+function Count({ n, className }: { n: number; className?: string }) {
+  if (!n) return null;
+  return (
+    <span className={cn("tabular grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand px-1 text-[11px] leading-none font-bold text-brand-ink", className)}>
+      {n}
+      <span className="sr-only"> à traiter</span>
+    </span>
+  );
+}
+
+/** Compte, thème, administration et déconnexion */
+function AccountMenu({ user, path }: { user: { name: string; email: string }; path: string }) {
+  const perms = usePerms();
+  const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
-  const toggle = () => {
+  const theme = () => {
     const d = !document.documentElement.classList.contains("dark");
     document.documentElement.classList.toggle("dark", d);
     try {
@@ -270,12 +163,41 @@ function ThemeToggle() {
     setDark(d);
   };
   return (
-    <button onClick={toggle} className="hidden h-10 w-10 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink sm:grid" aria-label="Changer de thème">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span key={String(dark)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-          {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-        </motion.span>
-      </AnimatePresence>
-    </button>
+    <Menu.Root>
+      <Menu.Trigger aria-label="Mon compte et réglages" className="press grid h-12 w-12 shrink-0 place-items-center rounded-full bg-(--on) text-base font-bold text-(--on-ink)">
+        {(user.name || user.email).charAt(0).toUpperCase()}
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner sideOffset={8} align="end" collisionPadding={12} className="z-50">
+          <Menu.Popup className={MENU_POPUP}>
+            <div className="px-3 pt-2 pb-2.5">
+              <p className="truncate text-sm font-semibold">{user.name}</p>
+              <p className="truncate text-xs text-muted">{user.email}</p>
+            </div>
+            <Menu.LinkItem closeOnClick render={<Link href="/compte" />} className={MENU_ITEM}>
+              <UserRound className="h-[18px] w-[18px] text-muted" /> Mon compte
+            </Menu.LinkItem>
+            <Menu.Item closeOnClick={false} onClick={theme} className={MENU_ITEM}>
+              {dark ? <Sun className="h-[18px] w-[18px] text-muted" /> : <Moon className="h-[18px] w-[18px] text-muted" />} {dark ? "Passer en clair" : "Passer en sombre"}
+            </Menu.Item>
+            {perms.admin && (
+              <Menu.Group className="mt-1.5 border-t border-line pt-1.5">
+                <Menu.GroupLabel className="px-3 py-1.5 text-xs text-muted">Administration</Menu.GroupLabel>
+                {ADMIN.items.map((i) => (
+                  <Menu.LinkItem key={i.href} closeOnClick render={<Link href={i.href} />} aria-current={isActive(path, i.href) ? "page" : undefined} className={cn(MENU_ITEM, "aria-[current]:text-brand")}>
+                    <i.icon className="h-[18px] w-[18px] text-muted" /> {i.label}
+                  </Menu.LinkItem>
+                ))}
+              </Menu.Group>
+            )}
+            <div className="mt-1.5 border-t border-line pt-1.5">
+              <Menu.Item onClick={() => void signOut()} className={MENU_ITEM}>
+                <LogOut className="h-[18px] w-[18px] text-muted" /> Se déconnecter
+              </Menu.Item>
+            </div>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }

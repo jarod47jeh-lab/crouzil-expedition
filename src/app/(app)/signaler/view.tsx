@@ -210,7 +210,7 @@ export function ReportView({ assets, preset }: { assets: Asset[]; preset?: strin
         )}
       </Step>
 
-      <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mt-4 lg:bottom-4">
+      <div className="sticky bottom-[calc(5.9rem+env(safe-area-inset-bottom))] z-20 mt-4 lg:bottom-4">
         <Button className="h-14 w-full justify-center rounded-2xl text-base shadow-pop" disabled={!ready || !!busy} loading={!!busy} onClick={send}>
           {busy ? busy : <><Send className="h-5 w-5" /> Envoyer le signalement</>}
         </Button>

@@ -8,6 +8,8 @@ export type Badge = "leaves" | "repairs" | "notes" | "tasks" | "field" | "purcha
 export interface NavItem {
   href: string;
   label: string;
+  /** Nom court, pour les onglets du haut */
+  tab?: string;
   icon: LucideIcon;
   badge?: Badge;
   module?: ModuleKey | "admin";
@@ -23,7 +25,7 @@ export interface Space {
 
 /** Espaces métier : l'appli est organisée par usage, pas par table. */
 export const SPACES: Space[] = [
-  { key: "jour", title: "Aujourd'hui", short: "Aujourd'hui", icon: Sun, items: [{ href: "/", label: "Accueil", icon: LayoutDashboard }] },
+  { key: "jour", title: "Accueil", short: "Accueil", icon: Sun, items: [{ href: "/", label: "Accueil", icon: LayoutDashboard }] },
   {
     key: "livraisons",
     title: "Livraisons",
@@ -32,7 +34,7 @@ export const SPACES: Space[] = [
     items: [
       { href: "/terrain", label: "Remontées terrain", icon: Radio, badge: "field", module: "terrain" },
       { href: "/remontees", label: "Remontées clients", icon: Megaphone, badge: "notes", module: "remontees" },
-      { href: "/erreurs", label: "Erreurs et conformité", icon: PackageX, module: "erreurs" },
+      { href: "/erreurs", label: "Erreurs et conformité", tab: "Erreurs", icon: PackageX, module: "erreurs" },
       { href: "/clients", label: "Clients", icon: Building2, module: "clients" },
     ],
   },
@@ -43,8 +45,8 @@ export const SPACES: Space[] = [
     icon: CheckSquare,
     items: [
       { href: "/taches", label: "Tâches", icon: ListTodo, badge: "tasks", module: "taches" },
-      { href: "/achats", label: "Demandes d'achat", icon: ShoppingCart, badge: "purchases", module: "achats" },
-      { href: "/journal", label: "Journal de bord", icon: NotebookPen, module: "journal" },
+      { href: "/achats", label: "Demandes d'achat", tab: "Achats", icon: ShoppingCart, badge: "purchases", module: "achats" },
+      { href: "/journal", label: "Journal de bord", tab: "Journal", icon: NotebookPen, module: "journal" },
     ],
   },
   {
@@ -54,7 +56,7 @@ export const SPACES: Space[] = [
     icon: Warehouse,
     items: [
       { href: "/depot", label: "Plan du dépôt", icon: Warehouse, module: "parc" },
-      { href: "/parc", label: "Véhicules et matériel", icon: Truck, module: "parc" },
+      { href: "/parc", label: "Véhicules et matériel", tab: "Véhicules", icon: Truck, module: "parc" },
       { href: "/reparations", label: "Réparations", icon: Wrench, badge: "repairs", module: "reparations" },
     ],
   },
@@ -64,13 +66,13 @@ export const SPACES: Space[] = [
     short: "Équipes",
     icon: UsersRound,
     items: [
-      { href: "/conges", label: "Planning et congés", icon: CalendarCheck2, badge: "leaves", module: "conges" },
+      { href: "/conges", label: "Planning et congés", tab: "Congés", icon: CalendarCheck2, badge: "leaves", module: "conges" },
       { href: "/equipe", label: "Collaborateurs", icon: Users, module: "equipe" },
-      { href: "/equipements", label: "Tenues et équipements", icon: HardHat, module: "equipe" },
-      { href: "/qualifications", label: "Qualifications et formations", icon: Award, module: "equipe" },
+      { href: "/equipements", label: "Tenues et équipements", tab: "Tenues", icon: HardHat, module: "equipe" },
+      { href: "/qualifications", label: "Qualifications et formations", tab: "Qualifications", icon: Award, module: "equipe" },
       // ouvert à tous en lecture ; seul l administrateur modifie (règles RLS)
       { href: "/temps-de-travail", label: "Temps de travail", icon: Timer },
-      { href: "/aides-chauffeurs", label: "Heures aides-chauffeurs", icon: Smartphone, badge: "hours", module: "heures" },
+      { href: "/aides-chauffeurs", label: "Heures aides-chauffeurs", tab: "Heures aides", icon: Smartphone, badge: "hours", module: "heures" },
       { href: "/primes", label: "Primes", icon: BadgeEuro, module: "primes" },
     ],
   },
@@ -88,6 +90,10 @@ export const ADMIN: Space = {
     { module: "admin", href: "/corbeille", label: "Corbeille", icon: Trash2 },
   ],
 };
+
+/** Raccourcis proposés à côté de l'accueil */
+const SHORTCUTS = ["/aides-chauffeurs", "/conges", "/terrain", "/taches"];
+export const HOME_TABS: NavItem[] = [SPACES[0].items[0], ...SHORTCUTS.map((h) => SPACES.flatMap((s) => s.items).find((i) => i.href === h)!)];
 
 /** Ancien format, utilisé par la recherche */
 export const NAV = [...SPACES, ADMIN].map((s) => ({ title: s.title, items: s.items }));
