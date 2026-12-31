@@ -97,16 +97,35 @@ export const parisDay = (now: number, n = 0) => {
 };
 export const shortDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const HOLIDAYS = ["01-01", "05-01", "05-08", "07-14", "08-15", "11-01", "11-11", "12-25"];
-/** Les prochains jours de livraison proposés, sans les dimanches ni les jours fériés à date fixe */
+const shift = (d: string, n: number) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
+/** Jour férié ; même calcul que field_day_off dans la base */
+function holiday(d: string) {
+  if (HOLIDAYS.includes(d.slice(5))) return true;
+  const y = Number(d.slice(0, 4)), q = Math.floor;
+  const a = y % 19, b = q(y / 100), c = y % 100;
+  const h = (19 * a + b - q(b / 4) - q((b - q((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * q(c / 4) - h - (c % 4)) % 7;
+  const n = h + l - 7 * q((a + 11 * h + 22 * l) / 451) + 114;
+  const easter = new Date(Date.UTC(y, q(n / 31) - 1, (n % 31) + 1)).toISOString().slice(0, 10);
+  return [1, 39, 50].some((k) => shift(easter, k) === d);
+}
+const weekday = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
+/** Dernier jour travaillé avant la livraison : le rappel part ce jour-là */
+export function eve(d: string) {
+  let v = shift(d, -1);
+  while (weekday(v) % 6 === 0 || holiday(v)) v = shift(v, -1);
+  return v;
+}
+/** Les prochains jours de livraison proposés, sans les dimanches ni les jours fériés */
 export const nextDays = (now: number, n = 5) =>
   Array.from({ length: n + 4 }, (_, i) => parisDay(now, i + 1))
-    .filter((d) => new Date(d + "T12:00:00Z").getUTCDay() !== 0 && !HOLIDAYS.includes(d.slice(5)))
+    .filter((d) => weekday(d) !== 0 && !holiday(d))
     .slice(0, n);
 /** Jours avant la livraison du client ; null si la date est inconnue ou la remontée résolue */
 export const daysLeft = (r: Pick<FieldReport, "deliver_on" | "status">, now: number) =>
   r.deliver_on && r.status !== "done" ? Math.round((Date.parse(r.deliver_on) - Date.parse(parisDay(now))) / DAY) : null;
-/** Livraison demain, aujourd'hui ou déjà passée */
-export const deliverySoon = (r: Pick<FieldReport, "deliver_on" | "status">, now: number) => (daysLeft(r, now) ?? 9) <= 1;
+/** Plus aucun jour travaillé avant la livraison, ou livraison déjà passée */
+export const deliverySoon = (r: Pick<FieldReport, "deliver_on" | "status">, now: number) => !!r.deliver_on && r.status !== "done" && eve(r.deliver_on) <= parisDay(now);
 
 /** Un ticket urgent attend encore une prise en charge */
 export const waiting = (r: Pick<FieldReport, "urgent" | "status">) => r.urgent && (r.status === "new" || r.status === "seen");

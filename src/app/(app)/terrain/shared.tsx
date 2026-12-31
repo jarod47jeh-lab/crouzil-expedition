@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/lib/actions/crud";
 import { loadFeed } from "@/lib/actions/terrain";
-import { daysLeft, duration, FIELD_CATEGORIES, FIELD_STATUS, FIELD_STEPS, firstWords, remaining, shortDay, when, type FieldCategory, type FieldFeed, type FieldReport } from "@/lib/domain/terrain";
+import { daysLeft, deliverySoon, duration, FIELD_CATEGORIES, FIELD_STATUS, FIELD_STEPS, firstWords, remaining, shortDay, when, type FieldCategory, type FieldFeed, type FieldReport } from "@/lib/domain/terrain";
 import { enablePush, pushState, refreshPush, registerWorker, type PushState } from "@/lib/terrain-device";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +106,7 @@ export function Tags({ r, minutes, now }: { r: FieldReport; minutes: number; now
         </span>
       )}
       {days != null && (
-        <span className={cn(tag, days <= 0 ? "bg-brand/10 text-brand" : days === 1 ? "bg-warn/14 text-warn" : "bg-surface-2 text-ink")}>
+        <span className={cn(tag, days <= 0 ? "bg-brand/10 text-brand" : deliverySoon(r, now) ? "bg-warn/14 text-warn" : "bg-surface-2 text-ink")}>
           <Truck className="h-3.5 w-3.5" /> {days < 0 ? "Livraison passée" : days === 0 ? "Livraison aujourd'hui" : days === 1 ? "Livraison demain" : `Livraison ${shortDay(r.deliver_on!)}`}
         </span>
       )}

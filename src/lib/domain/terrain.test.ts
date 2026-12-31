@@ -1,7 +1,7 @@
 /* Tests des remontées terrain. Lancer : node --test src/lib/domain/terrain.test.ts */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysLeft, deliverySoon, duration, matches, nextDays, parisDay, remaining, sortDesk, when, type FieldReport } from "./terrain.ts";
+import { daysLeft, deliverySoon, duration, eve, matches, nextDays, parisDay, remaining, sortDesk, when, type FieldReport } from "./terrain.ts";
 
 const now = Date.parse("2026-12-23T09:00:00Z"); // 10 h à Paris
 const rep = (p: Partial<FieldReport>) => ({ urgent: false, status: "new", created_at: "2026-12-23T08:00:00Z", ...p }) as FieldReport;
@@ -31,7 +31,12 @@ test("livraison : jours restants à l'heure de Paris, dimanche et férié non pr
   assert.equal(daysLeft(rep({ deliver_on: "2026-12-29" }), now), 6);
   assert.equal(daysLeft(rep({ deliver_on: "2026-12-29", status: "done" }), now), null);
   assert.equal(daysLeft(rep({}), now), null);
-  assert.ok(deliverySoon(rep({ deliver_on: "2026-12-24" }), now) && deliverySoon(rep({ deliver_on: "2026-12-22" }), now) && !deliverySoon(rep({ deliver_on: "2026-12-25" }), now));
+  assert.ok(deliverySoon(rep({ deliver_on: "2026-12-24" }), now) && deliverySoon(rep({ deliver_on: "2026-12-22" }), now) && !deliverySoon(rep({ deliver_on: "2026-12-28" }), now));
+  // même résultat que la base : week-end, 1er janvier, lundi de Pâques, Ascension, lundi de Pentecôte
+  assert.deepEqual(["2027-01-04", "2027-01-11", "2027-03-30", "2027-05-07", "2027-05-18"].map(eve), ["2026-12-31", "2027-01-08", "2027-03-26", "2027-05-05", "2027-05-14"]);
+  const thursday = Date.parse("2026-12-31T09:00:00+01:00");
+  assert.ok(deliverySoon(rep({ deliver_on: "2027-01-04" }), thursday) && !deliverySoon(rep({ deliver_on: "2027-01-05" }), thursday));
+  assert.ok(!deliverySoon(rep({ deliver_on: "2027-01-04", status: "done" }), thursday));
   const l = [rep({}), rep({ status: "doing", deliver_on: "2026-12-24" }), rep({ urgent: true })];
   assert.deepEqual([...l].sort(sortDesk(now)), [l[2], l[1], l[0]]);
 });
