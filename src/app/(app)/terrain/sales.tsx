@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Logo } from "@/components/app/logo";
 import { openReport, readNotifications, replyReport } from "@/lib/actions/terrain";
-import { FIELD_CATEGORIES, matches, reportText, when, type FieldCategory, type FieldFeed } from "@/lib/domain/terrain";
+import { duration, FIELD_CATEGORIES, matches, nextDays, parisDay, reportText, shortDay, when, type FieldCategory, type FieldFeed } from "@/lib/domain/terrain";
 import { compressImage } from "@/lib/image";
 import { savePage } from "@/lib/terrain-device";
 import { queueDrop, queueList, queuePut, syncQueue, type Queued } from "@/lib/terrain-queue";
@@ -90,6 +90,7 @@ export function SalesView({ initial, embedded }: { initial: FieldFeed; embedded?
           key={cat}
           cat={cat}
           feed={feed}
+          now={now}
           onBack={back}
           onOpen={(id) => go({ r: id })}
           onSend={async (q) => {
@@ -116,7 +117,7 @@ export function SalesView({ initial, embedded }: { initial: FieldFeed; embedded?
               ? q.error
               : q && !q.sent
                 ? "La remontée est gardée sur ton téléphone. Elle part toute seule dès que ça capte, avec l'appli ouverte."
-                : `${r?.assignee_name || "Le dépôt"} est prévenu. ${r?.urgent ? `Prise en charge attendue avant ${when(new Date(Date.parse(r.created_at) + feed.minutes * 60_000).toISOString(), now)}.` : ""}`}
+                : `${r?.assignee_name || "Le dépôt"} est prévenu. ${r?.urgent ? `Prise en charge attendue avant ${when(new Date(Date.parse(r.created_at) + feed.minutes * 60_000).toISOString(), now)}.` : ""}${r?.deliver_on ? ` Un rappel partira avant la livraison du ${shortDay(r.deliver_on)} si ce n'est pas réglé.` : ""}`}
           </p>
           <button className="press mt-2 min-h-12 w-full rounded-xl bg-white font-semibold text-[#a80010]" onClick={() => go({}, true)}>
             Terminé
@@ -183,17 +184,7 @@ export function SalesView({ initial, embedded }: { initial: FieldFeed; embedded?
                 )}
               </div>
             ))}
-            <div className="grid grid-cols-2 gap-2.5">
-              {(["cmd", "stk", "con", "cli"] as const).map((k) => (
-                <button key={k} onClick={() => go({ n: k })} className="press overflow-hidden rounded-2xl bg-[#ce0013] text-left font-semibold text-white">
-                  <Scene c={k} className="h-[98px] w-full" />
-                  <span className="block px-3 pt-2.5 pb-3 leading-tight">{FIELD_CATEGORIES[k]}</span>
-                </button>
-              ))}
-            </div>
-            <button onClick={() => go({ n: "aut" })} className={cn(wide, "mt-2.5 mb-4 justify-start p-1.5 font-semibold")}>
-              <Scene c="aut" className="h-10 w-[54px] rounded-md" /> {FIELD_CATEGORIES.aut}
-            </button>
+            <Categories onPick={(k) => go({ n: k })} />
             {!embedded && <PushCard />}
             {info && (
               <>
@@ -262,6 +253,25 @@ export function SalesView({ initial, embedded }: { initial: FieldFeed; embedded?
         ))}
       </nav>
     </div>
+  );
+}
+
+/** Choix de la catégorie, partagé avec l'écran du dépôt */
+export function Categories({ onPick }: { onPick: (k: FieldCategory) => void }) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2.5">
+        {(["cmd", "stk", "con", "cli"] as const).map((k) => (
+          <button key={k} onClick={() => onPick(k)} className="press overflow-hidden rounded-2xl bg-[#ce0013] text-left font-semibold text-white">
+            <Scene c={k} className="h-[98px] w-full" />
+            <span className="block px-3 pt-2.5 pb-3 leading-tight">{FIELD_CATEGORIES[k]}</span>
+          </button>
+        ))}
+      </div>
+      <button onClick={() => onPick("aut")} className={cn(wide, "mt-2.5 mb-4 justify-start p-1.5 font-semibold")}>
+        <Scene c="aut" className="h-10 w-[54px] rounded-md" /> {FIELD_CATEGORIES.aut}
+      </button>
+    </>
   );
 }
 
@@ -390,6 +400,7 @@ interface Draft {
   client: { id: string | null; name: string } | null;
   body: string;
   urgent: boolean;
+  deliver?: string;
 }
 function readDraft(user: string, cat: FieldCategory): Draft | null {
   try {
@@ -400,12 +411,14 @@ function readDraft(user: string, cat: FieldCategory): Draft | null {
   }
 }
 
-function NewReport({ cat, feed, onBack, onSend, onOpen }: { cat: FieldCategory; feed: FieldFeed; onBack: () => void; onSend: (q: Queued) => Promise<void>; onOpen: (id: string) => void }) {
+/** Saisie d'une remontée. onSend renvoie un message si l'envoi est refusé, et lève une erreur s'il est impossible. */
+export function NewReport({ cat, feed, now, onBack, onSend, onOpen, failed = "Le téléphone n'a pas pu garder la remontée. Libère de l'espace et réessaie." }: { cat: FieldCategory; feed: FieldFeed; now: number; onBack: () => void; onSend: (q: Queued) => Promise<string | void>; onOpen: (id: string) => void; failed?: string }) {
   const me = feed.me.id;
   const [client, setClient] = useState<{ id: string | null; name: string } | null>(null);
   const [q, setQ] = useState("");
   const [body, setBody] = useState("");
   const [urgent, setUrgent] = useState(false);
+  const [deliver, setDeliver] = useState("");
   const [shots, setShots] = useState<{ blob: Blob; url: string }[]>([]);
   const [listening, setListening] = useState(false);
   const [sending, setSending] = useState(false);
@@ -414,6 +427,10 @@ function NewReport({ cat, feed, onBack, onSend, onOpen }: { cat: FieldCategory; 
   const text = useRef<HTMLTextAreaElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const rec = useRef<Recognition | null>(null);
+  // même identifiant si on réessaie : pas de remontée en double
+  const id = useRef("");
+  const today = parisDay(now);
+  const days = nextDays(now);
 
   // brouillon : un appel ou un changement d'appli n'efface pas la saisie
   const loaded = useRef(false);
@@ -423,19 +440,20 @@ function NewReport({ cat, feed, onBack, onSend, onOpen }: { cat: FieldCategory; 
       setClient(d.client);
       setBody(d.body);
       setUrgent(d.urgent);
+      if (d.deliver && d.deliver >= parisDay(Date.now())) setDeliver(d.deliver);
     }
     setCanDictate(!!makeRecognition());
     loaded.current = true;
     return () => rec.current?.stop();
   }, [me, cat]);
   useEffect(() => {
-    if (!loaded.current || (!client && !body && !urgent)) return;
+    if (!loaded.current || (!client && !body && !urgent && !deliver)) return;
     try {
-      localStorage.setItem(DRAFT, JSON.stringify({ user: me, cat, client, body, urgent } satisfies Draft));
+      localStorage.setItem(DRAFT, JSON.stringify({ user: me, cat, client, body, urgent, deliver } satisfies Draft));
     } catch {
       // stockage plein
     }
-  }, [me, cat, client, body, urgent]);
+  }, [me, cat, client, body, urgent, deliver]);
   const urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
@@ -483,11 +501,16 @@ function NewReport({ cat, feed, onBack, onSend, onOpen }: { cat: FieldCategory; 
     rec.current?.stop();
     setSending(true);
     try {
-      await onSend({ id: crypto.randomUUID(), user: me, category: cat, client_id: client.id, client_name: client.name, urgent, body: body.trim(), written_at: new Date().toISOString(), photos: shots.map((s) => s.blob) });
+      id.current ||= crypto.randomUUID();
+      const refused = await onSend({ id: id.current, user: me, category: cat, client_id: client.id, client_name: client.name, urgent, body: body.trim(), written_at: new Date().toISOString(), deliver_on: (cat !== "con" && deliver) || null, photos: shots.map((s) => s.blob) });
+      if (refused) {
+        setSending(false);
+        return void toast.error(refused);
+      }
       localStorage.removeItem(DRAFT);
     } catch {
       setSending(false);
-      toast.error("Le téléphone n'a pas pu garder la remontée. Libère de l'espace et réessaie.");
+      toast.error(failed);
     }
   };
 
@@ -566,14 +589,31 @@ function NewReport({ cat, feed, onBack, onSend, onOpen }: { cat: FieldCategory; 
             ))}
           </div>
         )}
+        {cat !== "con" && (
+          <fieldset className="mt-4">
+            <legend className="text-[15px] font-semibold">Prochaine livraison du client</legend>
+            <p className="mb-2 text-sm text-muted">{deliver ? "Un rappel partira avant, si ce n'est pas réglé." : "Si tu la connais, pour que ce soit réglé avant."}</p>
+            <div className="flex flex-wrap gap-2">
+              {days.map((d) => (
+                <button key={d} type="button" aria-pressed={deliver === d} onClick={() => setDeliver(deliver === d ? "" : d)} className={chipOn(deliver === d)}>
+                  {d === parisDay(now, 1) ? "Demain" : shortDay(d)}
+                </button>
+              ))}
+            </div>
+            <label className="mt-2 flex items-center gap-3 text-[15px]">
+              <span className="shrink-0">Autre date</span>
+              <input type="date" min={today} value={days.includes(deliver) ? "" : deliver} onChange={(e) => setDeliver(e.target.value)} className="field !min-h-12 !text-base" />
+            </label>
+          </fieldset>
+        )}
       </div>
       <div className="border-t border-line bg-surface p-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
         <div className="mb-2 grid grid-cols-2 gap-2" role="group" aria-label="Urgence">
           <button aria-pressed={!urgent} onClick={() => setUrgent(false)} className={cn(chipOn(!urgent), "py-1.5 leading-tight")}>
-            Normal<small className="block text-[13px] font-normal">Dans la journée</small>
+            Normal<small className="block text-[13px] font-normal">{cat === "con" ? "Dans la journée" : "Avant la livraison"}</small>
           </button>
           <button aria-pressed={urgent} onClick={() => setUrgent(true)} className={cn(chip, "py-1.5 leading-tight", urgent ? "border-[#ce0013] bg-[#ce0013] text-white" : "border-line bg-surface")}>
-            Urgent<small className="block text-[13px] font-normal">Réponse sous {feed.minutes === 60 ? "1 h" : `${feed.minutes} min`}</small>
+            Urgent<small className="block text-[13px] font-normal">Réponse sous {duration(feed.minutes)}</small>
           </button>
         </div>
         <button onClick={send} disabled={sending} className="press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#ce0013] font-semibold text-white disabled:opacity-60">

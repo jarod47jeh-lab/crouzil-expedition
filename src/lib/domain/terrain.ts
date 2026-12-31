@@ -35,6 +35,8 @@ export interface FieldReport {
   written_at: string;
   created_at: string;
   escalated_at: string | null;
+  /** Prochaine livraison du client, AAAA-MM-JJ */
+  deliver_on: string | null;
   messages: FieldMessage[];
   /** Adresses temporaires des photos */
   photos: string[];
@@ -59,11 +61,11 @@ export interface FieldNotification {
 }
 export interface FieldFeed {
   now: string;
-  me: { id: string; name: string; staff: boolean; admin: boolean };
+  me: { id: string; name: string; staff: boolean; admin: boolean; manager: boolean };
   minutes: number;
   /** catégorie -> nom de la personne qui la reçoit */
   routes: Partial<Record<FieldCategory, string>>;
-  settings: { routes: Partial<Record<FieldCategory, string>>; direction: string[]; urgent_minutes: number } | null;
+  settings: { routes: Partial<Record<FieldCategory, string>>; direction: string[]; urgent_minutes: number; managers: string[] } | null;
   staff: { id: string; name: string }[];
   clients: { id: string; name: string }[];
   reports: FieldReport[];
@@ -84,6 +86,28 @@ export function when(s: string, now: number) {
   return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: PARIS });
 }
 
+/** « 45 min », « 4 h » ou « 1 h 30 » */
+export const duration = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`);
+
+/** Date de Paris, AAAA-MM-JJ, décalée de n jours */
+export const parisDay = (now: number, n = 0) => {
+  const d = new Date(day(new Date(now)) + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+export const shortDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const HOLIDAYS = ["01-01", "05-01", "05-08", "07-14", "08-15", "11-01", "11-11", "12-25"];
+/** Les prochains jours de livraison proposés, sans les dimanches ni les jours fériés à date fixe */
+export const nextDays = (now: number, n = 5) =>
+  Array.from({ length: n + 4 }, (_, i) => parisDay(now, i + 1))
+    .filter((d) => new Date(d + "T12:00:00Z").getUTCDay() !== 0 && !HOLIDAYS.includes(d.slice(5)))
+    .slice(0, n);
+/** Jours avant la livraison du client ; null si la date est inconnue ou la remontée résolue */
+export const daysLeft = (r: Pick<FieldReport, "deliver_on" | "status">, now: number) =>
+  r.deliver_on && r.status !== "done" ? Math.round((Date.parse(r.deliver_on) - Date.parse(parisDay(now))) / DAY) : null;
+/** Livraison demain, aujourd'hui ou déjà passée */
+export const deliverySoon = (r: Pick<FieldReport, "deliver_on" | "status">, now: number) => (daysLeft(r, now) ?? 9) <= 1;
+
 /** Un ticket urgent attend encore une prise en charge */
 export const waiting = (r: Pick<FieldReport, "urgent" | "status">) => r.urgent && (r.status === "new" || r.status === "seen");
 
@@ -93,10 +117,9 @@ export function remaining(r: Pick<FieldReport, "urgent" | "status" | "created_at
   return Math.ceil(minutes - (now - new Date(r.created_at).getTime()) / 60_000);
 }
 
-/** Dépôt : les urgents en attente d'abord, puis du moins avancé au plus avancé, du plus ancien au plus récent */
-export function sortDesk(a: FieldReport, b: FieldReport) {
-  return Number(waiting(b)) - Number(waiting(a)) || FIELD_STEPS.indexOf(a.status) - FIELD_STEPS.indexOf(b.status) || a.created_at.localeCompare(b.created_at);
-}
+/** Dépôt : les urgents en attente d'abord, puis les livraisons proches, puis du moins avancé au plus avancé, du plus ancien au plus récent */
+export const sortDesk = (now: number) => (a: FieldReport, b: FieldReport) =>
+  Number(waiting(b)) - Number(waiting(a)) || Number(deliverySoon(b, now)) - Number(deliverySoon(a, now)) || FIELD_STEPS.indexOf(a.status) - FIELD_STEPS.indexOf(b.status) || a.created_at.localeCompare(b.created_at);
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** Recherche sans accents ni majuscules ; tous les mots doivent être présents */

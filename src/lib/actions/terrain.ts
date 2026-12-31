@@ -34,9 +34,11 @@ export interface NewFieldReport {
   urgent: boolean;
   body: string;
   written_at: string;
+  /** Prochaine livraison du client, AAAA-MM-JJ ; absente des remontées gardées par une version précédente */
+  deliver_on?: string | null;
 }
 export async function createReport(r: NewFieldReport) {
-  return call("field_create", { p_id: r.id, p_category: r.category, p_client_id: r.client_id, p_client_name: r.client_name, p_urgent: r.urgent, p_body: r.body, p_written_at: r.written_at });
+  return call("field_create", { p_id: r.id, p_category: r.category, p_client_id: r.client_id, p_client_name: r.client_name, p_urgent: r.urgent, p_body: r.body, p_written_at: r.written_at, p_deliver_on: r.deliver_on || null });
 }
 export async function addReportPhoto(path: string) {
   return call("field_add_photo", { p_path: path }, false);
@@ -50,6 +52,9 @@ export async function takeReport(id: string) {
 export async function assignReport(id: string, to: string) {
   return call("field_assign", { p_id: id, p_to: to });
 }
+export async function setDelivery(id: string, on: string | null) {
+  return call("field_set_delivery", { p_id: id, p_on: on }, false);
+}
 export async function replyReport(msg: string, id: string, body: string) {
   return call("field_reply", { p_msg: msg, p_id: id, p_body: body });
 }
@@ -62,8 +67,8 @@ export async function sendInfo(kind: string, body: string) {
 export async function readNotifications() {
   return call("field_read_all", {}, false);
 }
-export async function saveFieldSettings(routes: Record<string, string>, direction: string[], minutes: number) {
-  return call("field_save_settings", { p_routes: routes, p_direction: direction, p_minutes: Math.round(minutes) || 60 }, false);
+export async function saveFieldSettings(routes: Record<string, string>, direction: string[], minutes: number, managers: string[] | null) {
+  return call("field_save_settings", { p_routes: routes, p_direction: direction, p_minutes: Math.round(minutes) || 60, p_managers: managers }, false);
 }
 export async function subscribePush(endpoint: string, p256dh: string, auth: string) {
   return call("field_subscribe", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth }, false);
