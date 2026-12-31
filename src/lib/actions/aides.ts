@@ -24,10 +24,6 @@ const run = async (fn: string, args: Record<string, unknown>): Promise<ActionRes
 };
 
 export const validateWeek = async (employee: string, monday: string, total: number) => run("helper_validate", { p_employee: employee, p_monday: monday, p_total: total });
-export async function validatePaper(employee: string, monday: string, total: number, signed: string): Promise<ActionResult> {
-  if (!isDate(signed)) return { ok: false, error: "Indiquez la date de signature." };
-  return run("helper_validate_paper", { p_employee: employee, p_monday: monday, p_total: total, p_signed: signed });
-}
 export const askFix = async (employee: string, monday: string, text: string) => run("helper_ask", { p_employee: employee, p_monday: monday, p_text: text });
 export const setAccess = async (employee: string, action: "pin" | "cut" | "restore") => run("helper_access_set", { p_employee: employee, p_action: action });
 export async function saveDay(employee: string, date: string, version: number, h: Hours & Trip): Promise<ActionResult> {

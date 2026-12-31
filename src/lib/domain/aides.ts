@@ -25,7 +25,7 @@ export interface HelperDay {
 export interface HelperWeek {
   monday: string;
   signed_at: string | null;
-  /** Vide alors que signed_at est rempli : signée sur la fiche papier */
+  /** Vide alors que signed_at est rempli : signée sur la fiche papier (semaines recopiées au bureau, avant l'application) */
   signature: string | null;
   ask: string | null;
   ask_by: string | null;

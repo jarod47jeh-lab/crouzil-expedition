@@ -1,5 +1,5 @@
 "use client";
-import { Check, ChevronLeft, ChevronRight, Copy, FileCheck, FileSpreadsheet, FileText, FileUp, KeyRound, Link2Off, MessageSquareWarning, Pencil, Plus, Smartphone, Trash2, UsersRound } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, FileUp, KeyRound, Link2Off, MessageSquareWarning, Pencil, Plus, Smartphone, Trash2, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -12,7 +12,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Kpi } from "@/components/ui/kpi";
 import { PageHeader } from "@/components/ui/page-header";
-import { addDay, askFix, deleteDay, getHelperLink, saveDay, setAccess, validatePaper, validateWeek } from "@/lib/actions/aides";
+import { addDay, askFix, deleteDay, getHelperLink, saveDay, setAccess, validateWeek } from "@/lib/actions/aides";
 import type { ActionResult } from "@/lib/actions/crud";
 import type { Tone } from "@/lib/domain/constants";
 import { checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, onPaper, shift, weekLabel, weekState, weekTotal, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
@@ -289,8 +289,6 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
   const [pdf, setPdf] = useState(false);
   const [edit, setEdit] = useState<DeskDay | null>(null);
   const [drop, setDrop] = useState<DeskDay | null>(null);
-  const [paper, setPaper] = useState(false);
-  const [signed, setSigned] = useState("");
   // ceux qui gèrent les heures voient aussi les jours passés sans saisie, pour les compléter
   const rows = Array.from({ length: 7 }, (_, i) => shift(monday, i)).flatMap((date, i): { date: string; d?: DeskDay }[] => {
     const d = p.days.find((x) => x.date === date);
@@ -299,7 +297,6 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
   const w = p.week;
   const state = weekState(w, p.days);
   const total = weekTotal(p.days);
-  const unsigned = write && p.days.length > 0 && !w?.signed_at && !w?.validated_at;
   const print = async () => {
     setPdf(true);
     try {
@@ -399,11 +396,6 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
               <Check className="h-4 w-4" /> Valider la semaine
             </Button>
           )}
-          {unsigned && (
-            <Button variant="outline" disabled={pending || total == null} onClick={() => setPaper(true)}>
-              <FileCheck className="h-4 w-4" /> Valider sur signature papier
-            </Button>
-          )}
           {write && p.current && p.link && p.active && (
             <Button variant="outline" disabled={pending} onClick={() => setAsk(true)}>
               <MessageSquareWarning className="h-4 w-4" /> Demander une correction
@@ -413,32 +405,9 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
             <FileText className="h-4 w-4" /> Fiche PDF pour la paie
           </Button>
         </div>
-        {unsigned && <p className="text-sm text-muted">{total == null ? "Une journée n'est pas terminée : complétez-la avant de valider." : "Vous pourrez valider quand la semaine sera signée sur le téléphone, ou dès maintenant si vous avez la fiche papier signée."}</p>}
+        {write && state === "open" && <p className="text-sm text-muted">Vous pourrez valider quand la semaine sera signée.</p>}
       </div>
       {edit && <DayDialog key={edit.date} people={[p]} employee={p.id} date={edit.date} d={edit} today={today} drivers={drivers} trucks={trucks} onClose={() => setEdit(null)} />}
-      <Dialog
-        open={paper}
-        onClose={() => setPaper(false)}
-        title="Valider sur signature papier"
-        subtitle={`${p.name}, semaine ${weekLabel(monday, last)}`}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setPaper(false)}>
-              Annuler
-            </Button>
-            <Button loading={pending} disabled={!signed || total == null} onClick={() => total != null && run(() => validatePaper(p.id, monday, total, signed), "Semaine validée", () => setPaper(false))}>
-              Valider {fmtDur(total ?? 0)}
-            </Button>
-          </>
-        }
-      >
-        <div className="grid gap-4">
-          <p className="text-sm">Vérifiez que les heures affichées sont celles de la fiche signée par {p.name}. Votre nom et la date seront gardés avec la validation. Gardez la fiche papier : elle porte la signature.</p>
-          <Field label="Date de signature sur la fiche">
-            <Input type="date" name="signed" required value={signed} min={p.days[p.days.length - 1]?.date} max={today} onChange={(e) => setSigned(e.target.value)} />
-          </Field>
-        </div>
-      </Dialog>
       <Dialog
         open={!!drop}
         onClose={() => setDrop(null)}
