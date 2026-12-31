@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
 import { motion } from "motion/react";
 import { LogOut, Moon, Search, Sun, UserRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/lib/actions/auth";
 import { ADMIN, HOME_TABS, SPACES, isActive, spaceOf, type Badge, type NavItem, type Space } from "./nav";
@@ -48,17 +48,17 @@ export function Shell({ children, user, badges }: { children: React.ReactNode; u
         <div className="flex h-[76px] items-center gap-2 px-3 sm:gap-2.5 sm:px-4 lg:h-[88px]">
           <Link href="/" className="flex shrink-0 items-center gap-3 rounded-xl" aria-label="Espace Expédition, accueil">
             <Logo className="h-11 w-11" />
-            <span className="hidden text-[17px] font-semibold 2xl:inline">Espace Expédition</span>
+            <span className="hidden text-[17px] font-semibold min-[1800px]:inline">Espace Expédition</span>
           </Link>
-          <Tabs items={tabs} path={path} badges={badges} className="glass mx-auto hidden min-w-0 lg:flex" />
+          <Tabs items={tabs} path={path} badges={badges} fit className="tabs-fit glass mx-auto hidden min-w-0 lg:flex" />
           <button
             onClick={() => setCmd(true)}
             aria-label="Rechercher"
             title="Rechercher (Ctrl K)"
-            className="glass press flex h-12 min-w-0 flex-1 items-center gap-2.5 !rounded-full px-4 text-sm text-muted hover:text-ink lg:w-12 lg:flex-none lg:justify-center lg:px-0 2xl:w-52 2xl:justify-start 2xl:px-4"
+            className="glass press flex h-12 min-w-0 flex-1 items-center gap-2.5 !rounded-full px-4 text-sm text-muted hover:text-ink lg:w-12 lg:flex-none lg:justify-center lg:px-0 min-[1800px]:w-52 min-[1800px]:justify-start min-[1800px]:px-4"
           >
             <Search className="h-5 w-5 shrink-0" />
-            <span className="truncate lg:hidden 2xl:inline">Rechercher</span>
+            <span className="truncate lg:hidden min-[1800px]:inline">Rechercher</span>
           </button>
           <QuickCreate />
           <AccountMenu user={user} path={path} />
@@ -80,8 +80,26 @@ export function Shell({ children, user, badges }: { children: React.ReactNode; u
 }
 
 /** Pages de l'espace courant */
-function Tabs({ items, path, badges, className }: { items: NavItem[]; path: string; badges: Badges; className?: string }) {
+function Tabs({ items, path, badges, className, fit }: { items: NavItem[]; path: string; badges: Badges; className?: string; fit?: boolean }) {
   const ref = useRef<HTMLElement>(null);
+  // tous les onglets doivent se voir : sans la place, on retire les icônes, puis on resserre
+  const size = items.map((i) => i.href + (i.badge ? badges[i.badge] : "")).join();
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!fit || !el?.parentElement) return;
+    const adjust = () => {
+      delete el.dataset.fit;
+      for (const level of ["1", "2"]) {
+        if (el.scrollWidth <= el.clientWidth) return;
+        el.dataset.fit = level;
+      }
+    };
+    adjust();
+    const o = new ResizeObserver(adjust);
+    o.observe(el.parentElement);
+    void document.fonts.ready.then(adjust);
+    return () => o.disconnect();
+  }, [fit, size]);
   useEffect(() => {
     const el = ref.current?.querySelector<HTMLElement>("[aria-current]");
     // garde l'onglet ouvert visible quand la rangée défile, sans bouger la page
@@ -101,7 +119,7 @@ function Tabs({ items, path, badges, className }: { items: NavItem[]; path: stri
             aria-current={on ? "page" : undefined}
             className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors lg:h-[42px]", on ? "bg-(--on) text-(--on-ink)" : "hover:bg-(--track)")}
           >
-            <i.icon className="hidden h-[18px] w-[18px] xl:block" strokeWidth={1.75} />
+            <i.icon className="hidden h-[18px] w-[18px] shrink-0 lg:block" strokeWidth={1.75} />
             {i.tab || i.label}
             <Count n={n} />
           </Link>

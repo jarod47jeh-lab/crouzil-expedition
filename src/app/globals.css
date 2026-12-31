@@ -299,3 +299,13 @@ html:has(.bottom-bar) {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Onglets du haut quand la place manque (voir Tabs) : sans icônes, puis plus serrés */
+.tabs-fit[data-fit] svg {
+  display: none;
+}
+.tabs-fit[data-fit="2"] a {
+  gap: 0.35rem;
+  padding-inline: 0.65rem;
+  font-size: 13px;
+}
