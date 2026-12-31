@@ -1,4 +1,4 @@
-/* Service worker : notifications des remontées terrain, et ouverture sans réseau de l'écran commercial et des heures des aides-chauffeurs (/h/…).
+/* Service worker : notifications des remontées terrain et des heures (rappel du vendredi), et ouverture sans réseau de l'écran commercial et des heures des aides-chauffeurs (/h/…).
    Les pages gardées sont déposées par ces écrans eux-mêmes ; ici on ne fait que les relire. */
 const PAGE = "terrain-page";
 
@@ -43,7 +43,7 @@ self.addEventListener("push", (e) => {
       badge: "/icon-192.png",
       tag: d.tag,
       renotify: !!d.tag,
-      data: { url: typeof d.url === "string" && d.url.startsWith("/terrain") ? d.url : "/terrain" },
+      data: { url: typeof d.url === "string" && /^\/(terrain|h\/)/.test(d.url) ? d.url : "/terrain" },
     }),
   );
 });
@@ -53,7 +53,7 @@ self.addEventListener("notificationclick", (e) => {
   const url = new URL(e.notification.data.url, location.origin).href;
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => {
-      const c = l.find((x) => new URL(x.url).pathname === "/terrain");
+      const c = l.find((x) => new URL(x.url).pathname === new URL(url).pathname);
       // l'écran ouvert change de vue lui-même : un texte en cours de saisie n'est pas perdu
       if (c) return c.focus().then(() => c.postMessage({ open: url }));
       return self.clients.openWindow(url);

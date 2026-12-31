@@ -9,9 +9,10 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/form";
 import { SignaturePad, type PadHandle } from "@/components/ui/signature-pad";
 import type { CodeResult, HelperState } from "@/lib/aides-server";
-import { checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, paris, shift, weekLabel, weekTotal, workOf, type HelperDay, type Trip } from "@/lib/domain/aides";
+import { checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, paris, shift, SIGN_FROM, weekLabel, weekTotal, workOf, type HelperDay, type Trip } from "@/lib/domain/aides";
 import { fmtDur } from "@/lib/domain/worktime";
 import { cn } from "@/lib/utils";
+import { Reminder } from "./reminder";
 import { useHours } from "./store";
 
 const BIG = "press h-16 w-full justify-center rounded-2xl text-lg";
@@ -34,7 +35,7 @@ export function HelperPhone({ token, name, hasPin, initial }: { token: string; n
       </Screen>
     );
   if (!h.view) return <CodeScreen token={token} name={name} first={!hasPin} waiting={h.waiting} onOpen={h.open} />;
-  return <Hours key={token} {...h} view={h.view} />;
+  return <Hours key={token} {...h} token={token} view={h.view} />;
 }
 
 const Screen = ({ children }: { children: React.ReactNode }) => <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">{children}</main>;
@@ -125,11 +126,25 @@ function CodeScreen({ token, name, first, waiting, onOpen }: { token: string; na
 type Mode = { k: "day" } | { k: "week" } | { k: "edit"; date: string; back: "day" | "week" } | { k: "pause" } | { k: "sign" };
 type H = ReturnType<typeof useHours>;
 
-function Hours({ view, now, push, waiting }: Pick<H, "now" | "push" | "waiting"> & { view: HelperState }) {
+function Hours({ view, now, push, waiting, token }: Pick<H, "now" | "push" | "waiting"> & { view: HelperState; token: string }) {
   const t = now == null ? null : paris(now);
   const [mode, setMode] = useState<Mode>({ k: "day" });
   const [week, setWeek] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
+  // ouverte depuis le rappel du vendredi : directement sur la semaine
+  useEffect(() => {
+    const open = () => {
+      setWeek(null);
+      setMode({ k: "week" });
+    };
+    if (new URLSearchParams(location.search).has("semaine")) {
+      window.history.replaceState(null, "", location.pathname);
+      open();
+    }
+    const onMsg = (e: MessageEvent) => typeof e.data?.open === "string" && open();
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
+  }, []);
   // un envoi normal prend moins d'une seconde : on ne prévient que si ça dure
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
@@ -207,6 +222,7 @@ function Hours({ view, now, push, waiting }: Pick<H, "now" | "push" | "waiting">
         ) : (
           <Today {...p} pause={mode.k === "pause"} />
         )}
+        {(mode.k === "day" || mode.k === "week") && <Reminder token={token} />}
       </div>
       <nav className="sticky bottom-0 -mx-4 grid grid-cols-2 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
         {(
@@ -482,7 +498,7 @@ function Week({ view, t, setMode, setWeek, monday }: P & { monday: string }) {
   const shown = all.filter((x, i) => i < 5 || x === t.date || days.some((d) => d.date === x));
   const extra = all.filter((x) => !shown.includes(x) && x <= t.date);
   const total = weekTotal(days);
-  const locked = !!w?.validated_at;
+  const locked = !!w?.validated_at || monday < SIGN_FROM;
   const nav = "press grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line bg-surface disabled:opacity-40";
   return (
     <div className="grid gap-4">

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { checkHours, isDate, mondayOf, type Hours, type Trip } from "@/lib/domain/aides";
+import { checkHours, isDate, mondayOf, SIGN_FROM, type Hours, type Trip } from "@/lib/domain/aides";
 import { MAX_ROWS, type Change, type Known } from "@/lib/domain/aides-import";
 import type { ActionResult } from "./crud";
 
@@ -50,7 +50,7 @@ export async function readKnown(employees: string[], from: string, to: string): 
     days.push(...(data as Known[]));
     if (data.length < 1000) break;
   }
-  const { data, error } = await sb.from("helper_weeks").select("employee_id,monday").in("employee_id", employees).gte("monday", mondayOf(from)).lte("monday", to).not("signed_at", "is", null).order("monday");
+  const { data, error } = await sb.from("helper_weeks").select("employee_id,monday").in("employee_id", employees).gte("monday", mondayOf(from) > SIGN_FROM ? mondayOf(from) : SIGN_FROM).lte("monday", to).not("signed_at", "is", null).order("monday");
   if (error) return { ok: false, error: "Lecture impossible. Rechargez la page et réessayez." };
   return { ok: true, days, signed: data as { employee_id: string; monday: string }[] };
 }

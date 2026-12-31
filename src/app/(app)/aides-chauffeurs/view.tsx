@@ -15,7 +15,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { addDay, askFix, deleteDay, getHelperLink, saveDay, setAccess, validateWeek } from "@/lib/actions/aides";
 import type { ActionResult } from "@/lib/actions/crud";
 import type { Tone } from "@/lib/domain/constants";
-import { checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, onPaper, shift, weekLabel, weekState, weekTotal, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
+import { checkHours, dayLong, dayName, fixText, flagsOf, mondayOf, onPaper, shift, SIGN_FROM, weekLabel, weekState, weekTotal, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
 import { fmtDur } from "@/lib/domain/worktime";
 import { buildHelpersWorkbook, downloadHelperPdf } from "@/lib/exports/aides";
 import { downloadWorkbook } from "@/lib/exports/workbook";
@@ -34,6 +34,8 @@ export interface Person {
   active: boolean;
   /** L'aide a choisi son code */
   pin: boolean;
+  /** Son téléphone accepte le rappel du vendredi */
+  push: boolean;
   seen: string | null;
   days: DeskDay[];
   week?: HelperWeek;
@@ -396,7 +398,7 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
               <Check className="h-4 w-4" /> Valider la semaine
             </Button>
           )}
-          {write && p.current && p.link && p.active && (
+          {write && p.current && p.link && p.active && monday >= SIGN_FROM && (
             <Button variant="outline" disabled={pending} onClick={() => setAsk(true)}>
               <MessageSquareWarning className="h-4 w-4" /> Demander une correction
             </Button>
@@ -425,7 +427,7 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
         }
       >
         <p className="text-sm">
-          Ses heures disparaîtront de ton écran, du téléphone et des exports. {w?.signed_at && "La semaine est déjà signée : il faudra la signer à nouveau."}
+          Ses heures disparaîtront de ton écran, du téléphone et des exports. {w?.signed_at && monday >= SIGN_FROM && "La semaine est déjà signée : il faudra la signer à nouveau."}
         </p>
       </Dialog>
       <Dialog
@@ -461,7 +463,7 @@ function DayDialog({ people, employee, date, d, today, drivers, trucks, onClose,
   const router = useRouter();
   const [v, setV] = useState({ employee, date, start: toInput(d?.start_min ?? null), end: toInput(d?.end_min ?? null), pause: d ? String(d.pause_min) : "", driver: d?.driver || "", truck: d?.truck || "", tour: d?.tour || "" });
   const p = people.find((x) => x.id === v.employee) || people[0];
-  const signed = p.week?.signed_at && mondayOf(v.date || date) === mondayOf(date);
+  const signed = p.week?.signed_at && p.week.monday >= SIGN_FROM && mondayOf(v.date || date) === mondayOf(date);
   const [error, setError] = useState("");
   const bind = (k: keyof typeof v) => ({ name: k, value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value }) });
   const save = () => {
@@ -578,6 +580,7 @@ function Access({ p }: { p: Person }) {
       <CardHeader title={`Accès de ${p.name}`} subtitle={cut ? "Coupé : son lien ne s'ouvre plus" : !p.current ? "Ne fait plus partie des aides-chauffeurs : son lien ne s'ouvre plus" : !p.link ? "Aucun lien envoyé pour l'instant" : p.pin ? "Lien actif, code choisi" : "Lien créé, code pas encore choisi"} />
       <div className="grid gap-2 px-5 pb-5">
         {p.seen && <p className="mb-1 text-[13px] text-muted">Dernière ouverture le {when(p.seen)}</p>}
+        {p.pin && p.current && !cut && <p className={cn("mb-1 text-[13px]", p.push ? "text-muted" : "text-warn")}>{p.push ? "Rappel du vendredi activé sur son téléphone" : "Rappel du vendredi pas encore activé sur son téléphone"}</p>}
         {p.current && !cut && (
           <Button variant="outline" loading={busy} onClick={copy}>
             <Copy className="h-4 w-4" /> Copier le message avec son lien

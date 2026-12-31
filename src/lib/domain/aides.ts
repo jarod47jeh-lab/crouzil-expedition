@@ -98,6 +98,8 @@ export const fixText = (x: HelperDay["fixes"][number]) => {
   const v = (n: number) => (x.f === "pause_min" ? (n ? `${n} min` : "aucune") : fmtDur(n));
   return `${FIX[x.f]} : ${v(x.from)} remplacé par ${v(x.to)}${x.by ? ` (${x.by})` : ""}`;
 };
+/** Première semaine à signer. Avant, tout est validé d'office (helper_sign_from dans la base) */
+export const SIGN_FROM = "2026-12-28";
 export const onPaper = (w: HelperWeek | undefined) => !!w?.signed_at && !w.signature;
 export const weekState = (w: HelperWeek | undefined, days: HelperDay[]) =>
   w?.validated_at ? "ok" : w?.ask ? "ask" : w?.signed_at ? "todo" : days.length ? "open" : "none";

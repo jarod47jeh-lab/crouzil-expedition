@@ -45,24 +45,25 @@ export async function pushState(): Promise<PushState> {
 }
 
 const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+type Save = (sub: PushSubscription) => Promise<void>;
 async function sendSubscription(sub: PushSubscription) {
   const k = sub.toJSON().keys!;
   const r = await subscribePush(sub.endpoint, k.p256dh, k.auth);
   if (!r.ok) throw new Error(r.error);
 }
 /** À appeler depuis un appui sur un bouton */
-export async function enablePush(): Promise<PushState> {
+export async function enablePush(save: Save = sendSubscription): Promise<PushState> {
   if ((await Notification.requestPermission()) !== "granted") return pushState();
   const reg = await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(VAPID) }));
-  await sendSubscription(sub);
+  await save(sub);
   return "ok";
 }
 /** Rattache ce téléphone au compte connecté (l'abonnement a pu changer) */
-export async function refreshPush() {
+export async function refreshPush(save: Save = sendSubscription) {
   if (!hasSW()) return;
   const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription();
-  if (sub) await sendSubscription(sub);
+  if (sub) await save(sub);
 }
 
 /** Avant la déconnexion : plus de notifications ni de copie de l'écran pour la personne suivante */
