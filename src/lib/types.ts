@@ -18,6 +18,8 @@ export interface Employee extends Row {
   job_title: string | null;
   team: Team;
   freelance: boolean;
+  /** Aide-chauffeur qui badge au dépôt : absent du menu des heures */
+  uses_clock: boolean;
   cp_annual: number;
   cp_carryover: number;
   rtt_annual: number;

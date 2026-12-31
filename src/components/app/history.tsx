@@ -8,7 +8,7 @@ import type { AuditEntry } from "@/lib/types";
 
 const META = new Set(["id", "created_at", "created_by", "updated_at", "updated_by", "legacy_id", "import_key", "submitted_by", "decided_by"]);
 const FIELD: Record<string, string> = {
-  name: "Nom", job_title: "Fonction", team: "Équipe", freelance: "Freelance", cp_annual: "CP annuels", cp_carryover: "Report", rtt_annual: "RTT", rec_due: "Récup.",
+  name: "Nom", job_title: "Fonction", team: "Équipe", freelance: "Freelance", uses_clock: "Pointeuse du dépôt", cp_annual: "CP annuels", cp_carryover: "Report", rtt_annual: "RTT", rec_due: "Récup.",
   phone: "Téléphone", email: "E-mail", notes: "Notes", active: "Actif", type: "Type", start_date: "Début", end_date: "Fin", status: "Statut", comment: "Commentaire",
   label: "Libellé", category: "Catégorie", urgency: "Urgence", immobilized: "Immobilisé", observed_on: "Constaté le", expected_back: "Retour prévu", description: "Description",
   note: "Note", cost: "Coût", ref: "Référence", designation: "Désignation", brand: "Marque", model: "Modèle", mileage: "Kilométrage", ct_due: "Contrôle technique",

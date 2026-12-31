@@ -12,6 +12,7 @@ export const EMPLOYEE_FIELDS: FieldDef[] = [
   { name: "zone", label: "Poste dans le dépôt", type: "select", options: ZONE_IDS.map((z) => [z, ZONE_META[z].name] as [string, string]), hint: "Vide : selon l'équipe (quais, soft, bureau)" },
   { name: "sort_order", label: "Ordre d'affichage", type: "number" },
   { name: "freelance", label: "Freelance (déclenché à la journée)", type: "checkbox", full: true, when: (v) => v.team === "chauf" || v.team === "prep" || !!v.freelance },
+  { name: "uses_clock", label: "Pointe à la pointeuse du dépôt (absent des heures aides-chauffeurs)", type: "checkbox", full: true, when: (v) => /aide/i.test(String(v.job_title ?? "")) || !!v.uses_clock },
   { name: "cp_annual", label: "CP annuels (jours)", type: "number", step: "0.5", when: (v) => !v.freelance },
   { name: "cp_carryover", label: "Report N-1 (jours)", type: "number", step: "0.5", when: (v) => !v.freelance },
   { name: "rtt_annual", label: "RTT annuels (jours)", type: "number", step: "0.5", when: (v) => !v.freelance },

@@ -10,7 +10,7 @@ const SCHEMA: Record<string, Record<string, Kind>> = {
   employees: {
     name: "text", job_title: "text", team: "text", freelance: "bool", cp_annual: "num", cp_carryover: "num", rtt_annual: "num",
     rec_due: "num", sort_order: "int", phone: "text", email: "text", hired_on: "date", notes: "text", active: "bool",
-    size_top: "text", size_bottom: "text", size_shoe: "text", size_gloves: "text", zone: "text", avatar: "json",
+    size_top: "text", size_bottom: "text", size_shoe: "text", size_gloves: "text", zone: "text", avatar: "json", uses_clock: "bool",
   },
   leave_requests: { employee_id: "uuid", type: "text", start_date: "date", end_date: "date", status: "text", comment: "text" },
   assets: {
