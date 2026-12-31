@@ -2,7 +2,6 @@
 import { Avatar } from "@/components/ui/avatar";
 import { CanWrite, usePerms } from "@/components/app/perms-context";
 import Link from "next/link";
-import { motion } from "motion/react";
 import { CalendarCheck2, CalendarClock, ChevronLeft, ChevronRight, ListTodo, Megaphone, Pencil, Plus, Radio, ShoppingCart, Smartphone, Trash2, Wrench, type LucideIcon } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -215,10 +214,37 @@ export function HomeView(p: Props) {
           )}
         </div>
 
-        {/* la vue du dépôt reste dégagée ici : elle décore, rien n'y est cliquable */}
-        <div className="hidden lg:block xl:col-span-2" aria-hidden />
+        {/* entre les deux, la vue du dépôt reste dégagée : elle décore, rien n'y est cliquable */}
+        {perms.read("conges") && teams.length > 0 && (
+          <section className={cn(PANEL, "max-lg:order-last lg:col-start-2 lg:row-start-2 lg:self-start xl:col-start-3")}>
+            <Head title="Qui est là" href="/conges" link={iso(wd) === ti ? "Planning" : fmtDay(wd)} />
+            <ul>
+              {teams.map((x) => (
+                <li key={x.key} className="border-t border-(--track) py-2.5 first:border-t-0 first:pt-0 last:pb-0">
+                  <p className="flex items-baseline justify-between gap-2 text-sm font-semibold">
+                    {x.label}
+                    <span className={cn("tabular", x.present < x.total && "text-warn")}>
+                      {x.present} <span className="text-[13px] font-medium text-muted">sur {x.total}</span>
+                    </span>
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-y-1 pl-[11px]">
+                    {fixed
+                      .filter((e) => e.team === x.key)
+                      .sort((a, b) => +absent.has(a.id) - +absent.has(b.id))
+                      .map((e) => (
+                        <Link key={e.id} href={`/equipe/${e.id}`} title={`${e.name}${absent.has(e.id) ? " (absent)" : ""}`} className="-ml-[11px] rounded-full ring-2 ring-surface hover:z-10 focus-visible:z-10">
+                          <Avatar e={e} size={28} dim={absent.has(e.id)} />
+                        </Link>
+                      ))}
+                  </div>
+                  {x.out.length > 0 && <p className="mt-1.5 line-clamp-2 text-[13px] text-muted">{x.out.length > 1 ? "Absents" : "Absent"} : {x.out.map((e) => e.name).join(", ")}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-        <div className="grid items-end gap-3.5 lg:col-start-2 xl:col-span-2 xl:grid-cols-[minmax(0,1.9fr)_minmax(270px,1fr)] xl:items-stretch">
+        <div className="grid items-end gap-3.5 lg:col-start-2 lg:row-start-3 xl:col-span-2 xl:grid-cols-[minmax(0,1.9fr)_minmax(270px,1fr)] xl:items-stretch">
           {h && (
             <section className={cn(PANEL, "@container", !perms.read("remontees") && "xl:col-span-2")}>
               <Head title="Heures des aides-chauffeurs" href="/aides-chauffeurs" link="Ouvrir la semaine" />
@@ -264,7 +290,7 @@ export function HomeView(p: Props) {
         </div>
       </div>
 
-      <div className="mt-3.5 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-3.5 grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
         {h && (
           <section className={PANEL}>
             <Head title="Heures par semaine" note="8 semaines, tous les aides" />
@@ -283,34 +309,8 @@ export function HomeView(p: Props) {
             <Columns data={errorsByWeek} />
           </section>
         )}
-        {perms.read("conges") && (
-          <section className={PANEL}>
-            <Head title="Qui est là" href="/conges" link={iso(wd) === ti ? "Planning" : fmtDay(wd)} />
-            <div className="grid gap-3 ">
-              {teams.map((x) => (
-                <div key={x.key}>
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="font-medium">{x.label}</span>
-                    <span className={cn("tabular font-semibold", x.present < x.total ? "text-warn" : "text-ok")}>
-                      {x.present}/{x.total}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
-                    <motion.div className={cn("h-full rounded-full", x.present < x.total ? "bg-warn" : "bg-ok")} initial={{ width: 0 }} animate={{ width: `${(x.present / x.total) * 100}%` }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }} />
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {fixed
-                      .filter((e) => e.team === x.key)
-                      .map((e) => (
-                        <Link key={e.id} href={`/equipe/${e.id}`} title={`${e.name}${absent.has(e.id) ? " · absent" : ""}`}>
-                          <Avatar e={e} size={28} dim={absent.has(e.id)} />
-                        </Link>
-                      ))}
-                  </div>
-                  {x.out.length > 0 && <p className="mt-1 truncate text-xs text-muted">{x.out.length > 1 ? "Absents" : "Absent"} : {x.out.map((e) => e.name).join(", ")}</p>} </div> ))} {!teams.length && <p className="text-sm text-muted">Aucun collaborateur enregistré.</p>}
-            </div>
-          </section>
-        )}
+      </div>
+      <div className="mt-3.5 grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
         {perms.read("taches") && (
           <section className={PANEL}>
             <Head title="Tâches" href="/taches" link={plural(openTasks.length, "ouverte")} />
@@ -524,7 +524,8 @@ function Week({ people, days, weeks, dates, today: ti }: { people: HomeHours["pe
       {people.map((x, i) => {
         const mine = days.filter((d) => d.employee_id === x.id);
         const w = weeks.find((y) => y.employee_id === x.id);
-        const st = STATE[weekState(w, mine)];
+        const out = mine.some((d) => d.date === ti && d.end_min == null);
+        const st = out ? (["En tournée", "text-ok"] as const) : STATE[weekState(w, mine)];
         const total = fmtDur(mine.reduce((n, d) => n + (d.end_min == null ? 0 : workOf(d)), 0));
         return (
           <div key={x.id} className={cn("grid items-center gap-1.5", COLS)} style={{ "--n": dates.length } as React.CSSProperties}>
@@ -542,7 +543,7 @@ function Week({ people, days, weeks, dates, today: ti }: { people: HomeHours["pe
               const end = d.end_min ?? Math.min(to, d.start_min + 60);
               return (
                 <span key={k} title={`${fmtDay(parse(k))} : ${fmtDur(d.start_min)} à ${d.end_min == null ? "…" : fmtDur(d.end_min)}, avec ${d.driver}`} className="tile grid h-12 content-between px-1 py-2 text-center">
-                  <span className={cn("tabular leading-none font-semibold whitespace-nowrap", d.end_min == null ? "text-[11px]" : "text-[13px]")}>{d.end_min == null ? (k < ti ? "à finir" : "en cours") : fmtDur(workOf(d))}</span>
+                  <span className={cn("tabular leading-none font-semibold whitespace-nowrap", k < ti && d.end_min == null ? "text-[11px]" : "text-[13px]")}>{d.end_min == null ? (k < ti ? "à finir" : `${fmtDur(d.start_min)}…`) : fmtDur(workOf(d))}</span>
                   <span className="relative block h-[5px] overflow-hidden rounded-full bg-(--track)">
                     <i className={cn("absolute inset-y-0 rounded-full", d.end_min == null && "opacity-60")} style={{ left: `${pc(d.start_min)}%`, right: `${100 - pc(end)}%`, background: i < RING.length ? RING[i] : "var(--muted)" }} />
                   </span>
