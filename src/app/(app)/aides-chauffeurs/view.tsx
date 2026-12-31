@@ -23,6 +23,7 @@ import { canWrite } from "@/lib/perms";
 import { cn, plural } from "@/lib/utils";
 import { PersonStats, TeamCharts, type WeekHours } from "./charts";
 import { ImportDialog } from "./import";
+import { PeriodPicker } from "./picker";
 
 export type DeskDay = HelperDay & { version: number };
 export interface Person {
@@ -51,9 +52,9 @@ export const STATE: Record<ReturnType<typeof weekState>, { label: string; tone: 
   none: { label: "Rien de saisi", tone: "muted" },
 };
 const when = (s: string) => new Date(s).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-const sum = (d: HelperDay[]) => d.reduce((n, x) => n + (x.end_min == null ? 0 : workOf(x)), 0);
+export const sum = (d: HelperDay[]) => d.reduce((n, x) => n + (x.end_min == null ? 0 : workOf(x)), 0);
 /** Remarques sur une journée, dans l'ordre d'importance */
-function marks(d: HelperDay, today: string, rule: PauseRule): { t: string; tone: Tone }[] {
+export function marks(d: HelperDay, today: string, rule: PauseRule): { t: string; tone: Tone }[] {
   return [
     ...(d.end_min == null ? [d.date < today ? { t: "Fin oubliée", tone: "bad" as Tone } : { t: d.pause_from != null ? "En pause" : "En tournée", tone: "info" as Tone }] : []),
     ...flagsOf(d, rule).map((t) => ({ t, tone: "warn" as Tone })),
@@ -159,6 +160,7 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
             </Link>
           </>
         )}
+        <PeriodPicker today={today} aide={p?.id} />
       </div>
 
       {!p ? (
@@ -261,7 +263,7 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
   );
 }
 
-const Marks = ({ list }: { list: { t: string; tone: Tone }[] }) =>
+export const Marks = ({ list }: { list: { t: string; tone: Tone }[] }) =>
   list.length ? (
     <div className="mt-1 flex flex-wrap gap-1">
       {list.map((m) => (

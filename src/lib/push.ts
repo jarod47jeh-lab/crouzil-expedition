@@ -73,7 +73,7 @@ export async function flushNotifications(): Promise<{ escalated: number; sent: n
   }
 }
 
-/** Vendredi après-midi : rappelle aux aides-chauffeurs de signer leur semaine. La base choisit qui, et une seule fois. Ne lève jamais d'erreur. */
+/** Vendredi après-midi (jeudi si férié) : rappelle aux aides-chauffeurs de signer leur semaine. La base choisit qui, et une seule fois. Ne lève jamais d'erreur. */
 export async function remindHelpers(): Promise<number> {
   try {
     const vapid = vapidKeys();

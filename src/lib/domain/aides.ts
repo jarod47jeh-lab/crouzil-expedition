@@ -67,13 +67,20 @@ export function paris(at: string | number | Date) {
 export const shift = (date: string, n: number) => new Date(Date.parse(date + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
 export const mondayOf = (date: string) => shift(date, -((new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7));
 export const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && shift(s, 0) === s;
-const say = (date: string, o: Intl.DateTimeFormatOptions) => new Date(date + "T12:00:00Z").toLocaleDateString("fr-FR", { timeZone: "UTC", ...o }).replace(/(^| )1(?= [a-zéû])/, (_, a) => `${a}1er`);
+const say = (date: string, o: Intl.DateTimeFormatOptions) => new Date(date + "T12:00:00Z").toLocaleDateString("fr-FR", { timeZone: "UTC", ...o }).replace(/(^| )1(?= [a-zéû]|$)/, (_, a) => `${a}1er`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const dayName = (date: string) => cap(say(date, { weekday: "long" }));
 export const dayLong = (date: string) => cap(say(date, { weekday: "long", day: "numeric", month: "long" }));
 export const weekLabel = (monday: string, last = 4) => {
   const end = shift(monday, last);
   return `du ${say(monday, monday.slice(0, 7) === end.slice(0, 7) ? { day: "numeric" } : { day: "numeric", month: "long" })} au ${say(end, { day: "numeric", month: "long", year: "numeric" })}`;
+};
+
+/** Période choisie : « du 1er au 15 décembre 2026 » */
+export const rangeLabel = (from: string, to: string) => {
+  const full = { day: "numeric", month: "long", year: "numeric" } as const;
+  if (from === to) return `le ${say(from, full)}`;
+  return `du ${say(from, from.slice(0, 7) === to.slice(0, 7) ? { day: "numeric" } : from.slice(0, 4) === to.slice(0, 4) ? { day: "numeric", month: "long" } : full)} au ${say(to, full)}`;
 };
 
 /** Temps de travail, pauses déduites ; now sert aux journées en cours */

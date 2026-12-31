@@ -1,5 +1,5 @@
 /* Heures des aides-chauffeurs : classeur de la semaine, et fiche PDF qui reprend la feuille papier. */
-import { dayName, fixText, flagsOf, onPaper, shift, weekLabel, weekState, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
+import { dayName, fixText, flagsOf, mondayOf, onPaper, rangeLabel, shift, weekLabel, weekState, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
 import { COLUMNS } from "@/lib/domain/aides-import";
 import { fmtDate } from "@/lib/domain/dates";
 import { fmtDur } from "@/lib/domain/worktime";
@@ -39,6 +39,10 @@ export function buildHelpersWorkbook(people: Row[], monday: string, rule: PauseR
     ]),
     ["TOTAL", all.length, fmtDur(total(all)), dec(total(all))],
   ];
+  return [{ name: "Indicateurs", rows: head, widths: [26, 16, 18, 18, 13, 22, 38, 20, 20, 12, 22] }, detail(people, rule)];
+}
+
+function detail(people: Row[], rule: PauseRule): Sheet {
   const rows: Cell[][] = [
     ["Aide-chauffeur", "Jour", "Date", "N° tournée", "Camion", "Chauffeur", "Prise en charge", "Fin de tournée", "Pause (min)", "Heures (h et min)", "Heures (centièmes)", "À vérifier", "Corrections"],
     ...people.flatMap((p) =>
@@ -59,10 +63,24 @@ export function buildHelpersWorkbook(people: Row[], monday: string, rule: PauseR
       ]),
     ),
   ];
-  return [
-    { name: "Indicateurs", rows: head, widths: [26, 16, 18, 18, 13, 22, 38, 20, 20, 12, 22] },
-    { name: "Détail par jour", rows, freeze: 1 },
+  return { name: "Détail par jour", rows, freeze: 1 };
+}
+
+/** Classeur d'une période libre : totaux par aide, puis chaque journée */
+export function buildPeriodWorkbook(people: { name: string; days: HelperDay[]; weeks: HelperWeek[] }[], from: string, to: string, rule: PauseRule): Sheet[] {
+  const all = people.flatMap((p) => p.days);
+  const head: Cell[][] = [
+    ["Heures des aides-chauffeurs"],
+    ["Période", rangeLabel(from, to)],
+    [],
+    ["Aide-chauffeur", "Jours travaillés", "Heures (h et min)", "Heures (centièmes)", "Pauses (min)", "Journées non terminées", "Semaines travaillées", "Semaines validées"],
+    ...people.map((p): Cell[] => {
+      const weeks = new Set(p.days.map((d) => mondayOf(d.date)));
+      return [p.name, p.days.length, fmtDur(total(p.days)), dec(total(p.days)), p.days.reduce((n, d) => n + d.pause_min, 0), p.days.filter((d) => d.end_min == null).length, weeks.size, p.weeks.filter((w) => w.validated_at && weeks.has(w.monday)).length];
+    }),
+    ["TOTAL", all.length, fmtDur(total(all)), dec(total(all))],
   ];
+  return [{ name: "Indicateurs", rows: head, widths: [26, 16, 18, 18, 13, 22, 20, 18] }, detail(people, rule)];
 }
 
 /** Modèle d'import : une ligne par aide et par jour, il ne reste que les heures à remplir */
