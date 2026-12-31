@@ -11,6 +11,7 @@ import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Switch } from "@/components/ui/form";
 import { Kpi } from "@/components/ui/kpi";
+import type { DetailRow } from "@/components/ui/kpi-detail";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { saveBonusEntry, saveBonusRole, saveBonusSettings } from "@/lib/actions/primes";
@@ -148,6 +149,17 @@ function RoleBoard({ month, role, cfg, people, entries, canEdit }: { month: stri
     const n = Math.max(0, (r.entry.counts[cid] || 0) + d);
     update(r.person.id, { ...r.entry, counts: { ...r.entry.counts, [cid]: n } });
   };
+  const line = (r: BonusRow<BonusPerson>, x: Partial<DetailRow>): DetailRow => ({
+    id: r.person.id,
+    title: r.person.name,
+    sub: r.entry.abs ? "Absent sur le mois" : `${r.score} pts, prime ${eur(r.ind)}${r.bon ? `, bonus équipe ${eur(r.bon)}` : ""}`,
+    onClick: () => {
+      setSel(r.person.id);
+      detailRef.current?.scrollIntoView({ block: "start" });
+    },
+    ...x,
+  });
+  const ranked = [...st.rows].sort((a, b) => b.total - a.total || b.score - a.score);
   const copy = () => {
     const txt = recapText(cfg, role, monthLabel(month), st);
     navigator.clipboard.writeText(txt).then(
@@ -159,10 +171,10 @@ function RoleBoard({ month, role, cfg, people, entries, canEdit }: { month: stri
   return (
     <>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi index={0} label="Total à verser" value={st.total} suffix=" €" sub={`${cfg.roles[role].label}, ${monthLabel(month)}`} />
-        <Kpi index={1} label="Personnes primées" value={st.primed} suffix={` / ${st.rows.length}`} sub={`score de ${cfg.seuil} pts ou plus`} />
-        <Kpi index={2} label="Bonus équipe" value={st.qualified} suffix={` / ${st.rows.length}`} tone={st.rows.length && !st.teamOk ? "warn" : "ink"} sub={st.teamOk ? `Atteint : +${cfg.bonus} € à chaque personne primée` : `${st.need} à ${cfg.teamScore} pts nécessaires`} />
-        <Kpi index={3} label="Score moyen" value={st.avg} suffix=" pts" sub="sur 100" />
+        <Kpi index={0} label="Total à verser" value={st.total} suffix=" €" sub={`${cfg.roles[role].label}, ${monthLabel(month)}`} detail={() => ({ rows: ranked.filter((r) => r.total).map((r) => line(r, { n: r.total, value: eur(r.total) })), one: "personne", sum: eur })} />
+        <Kpi index={1} label="Personnes primées" value={st.primed} suffix={` / ${st.rows.length}`} sub={`score de ${cfg.seuil} pts ou plus`} detail={() => ({ rows: ranked.map((r) => line(r, { group: r.total ? "Primées" : "Sans prime", value: eur(r.total) })), one: "personne" })} atZero={st.rows.length > 0} />
+        <Kpi index={2} label="Bonus équipe" value={st.qualified} suffix={` / ${st.rows.length}`} tone={st.rows.length && !st.teamOk ? "warn" : "ink"} sub={st.teamOk ? `Atteint : +${cfg.bonus} € à chaque personne primée` : `${st.need} à ${cfg.teamScore} pts nécessaires`} detail={() => ({ note: `Il faut ${st.need} personnes à ${cfg.teamScore} pts ou plus pour déclencher le bonus.`, rows: ranked.map((r) => line(r, { n: r.score, value: `${r.score} pts`, group: !r.entry.abs && r.score >= cfg.teamScore ? "Au niveau" : "En dessous" })), one: "personne" })} atZero={st.rows.length > 0} />
+        <Kpi index={3} label="Score moyen" value={st.avg} suffix=" pts" sub="sur 100" detail={() => ({ rows: [...st.rows].sort((a, b) => b.score - a.score).map((r) => line(r, { n: r.score, value: `${r.score} pts` })), one: "personne" })} />
       </div>
       {!st.rows.length ? (
         <Card>

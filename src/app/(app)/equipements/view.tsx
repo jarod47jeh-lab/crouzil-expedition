@@ -40,15 +40,16 @@ export function EquipmentView({ tab, team, employees, items, issues }: { tab: Ta
   const sized = employees.filter((e) => SIZE_KINDS.every((s) => e[s.col]));
   const toSign = issues.filter((i) => !i.signed && !i.returned_on).length;
   const renew = employees.reduce((n, e) => n + items.filter((it) => applies(it, e.team) && issueStatus(it, e.id, issues, t).state === "renew").length, 0);
+  const nameOf = (id: string) => employees.find((e) => e.id === id)?.name || "Collaborateur sorti";
   const href = (k: Tab, tm = team) => `/equipements?tab=${k}${k === "dotations" || k === "commande" ? `&team=${tm}` : ""}`;
   return (
     <>
       <PageHeader title="Tenues et équipements" icon={<HardHat className="h-6 w-6" />} subtitle="Tailles, dotations nominatives avec émargement, renouvellements et commande groupée" actions={<TeamExportButton />} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi index={0} label="Tailles renseignées" value={sized.length} suffix={` / ${employees.length}`} tone={sized.length < employees.length ? "warn" : "ok"} icon={<Ruler className="h-5 w-5" />} href={href("tailles")} />
-        <Kpi index={1} label="Articles au catalogue" value={items.filter((i) => i.active).length} icon={<HardHat className="h-5 w-5" />} href={href("catalogue")} />
-        <Kpi index={2} label="Émargements à faire" value={toSign} tone={toSign ? "warn" : "ok"} icon={<Signature className="h-5 w-5" />} href={href("dotations")} />
-        <Kpi index={3} label="À renouveler" value={renew} tone={renew ? "bad" : "ok"} icon={<RotateCcw className="h-5 w-5" />} href={href("dotations")} />
+        <Kpi index={0} label="Tailles renseignées" value={sized.length} suffix={` / ${employees.length}`} tone={sized.length < employees.length ? "warn" : "ok"} icon={<Ruler className="h-5 w-5" />} detail={() => ({ rows: employees.map((e) => ({ e, miss: SIZE_KINDS.filter((s) => !e[s.col]).map((s) => s.label.toLowerCase()) })).sort((a, b) => b.miss.length - a.miss.length).map(({ e, miss }) => ({ id: e.id, title: e.name, sub: miss.length ? `Manque : ${miss.join(", ")}` : SIZE_KINDS.map((s) => `${s.label} ${e[s.col]}`).join(", "), group: miss.length ? "À compléter" : "Complètes", href: `/equipe/${e.id}` })), one: "personne" })} atZero={employees.length > 0} />
+        <Kpi index={1} label="Articles au catalogue" value={items.filter((i) => i.active).length} icon={<HardHat className="h-5 w-5" />} detail={() => ({ rows: items.filter((i) => i.active).map((i) => ({ id: i.id, title: i.name, sub: [`${i.qty_per_person} par personne`, i.renewal_months && `à renouveler tous les ${i.renewal_months} mois`, i.norm].filter(Boolean).join(", "), group: CATEGORIES[i.category].label, href: href("catalogue") })), one: "article" })} />
+        <Kpi index={2} label="Émargements à faire" value={toSign} tone={toSign ? "warn" : "ok"} icon={<Signature className="h-5 w-5" />} detail={() => ({ rows: issues.filter((i) => !i.signed && !i.returned_on).map((i) => ({ id: i.id, title: nameOf(i.employee_id), sub: `${items.find((x) => x.id === i.item_id)?.name || "Article"}, remis le ${fmtDate(i.issued_on)}`, group: items.find((x) => x.id === i.item_id)?.name, href: `/equipe/${i.employee_id}` })), one: "émargement" })} />
+        <Kpi index={3} label="À renouveler" value={renew} tone={renew ? "bad" : "ok"} icon={<RotateCcw className="h-5 w-5" />} detail={() => ({ rows: employees.flatMap((e) => items.filter((it) => applies(it, e.team)).map((it) => ({ e, it, s: issueStatus(it, e.id, issues, t) })).filter((x) => x.s.state === "renew")).map(({ e, it, s }) => ({ id: e.id + it.id, title: e.name, sub: `${it.name}, à renouveler depuis le ${fmtDate(s.due)}`, group: it.name, href: `/equipe/${e.id}` })), one: "article" })} />
       </div>
       <Tabs
         id="eq-tabs"

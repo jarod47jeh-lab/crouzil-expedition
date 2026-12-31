@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { EntityForm, useEditor } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import { errorRow } from "@/components/app/detail-rows";
 import { PageHeader } from "@/components/ui/page-header";
 import { JUSTIF_CONCLUSIONS, MONTHS_SHORT } from "@/lib/domain/constants-ext";
 import { daysBetween, fmtDate } from "@/lib/domain/dates";
@@ -37,6 +38,8 @@ export function ClientDetail({ client: c, errors, audit, justifs, notes }: { cli
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [errors]);
   const last = errors[0]?.date;
+  // on est déjà sur la fiche du client : la date et le type passent en titre
+  const own = (e: DeliveryError) => ({ title: `${fmtDate(e.date)}, ${e.error_type || "type non renseigné"}`, sub: [[e.qty, e.packaging, e.goods].filter(Boolean).join(" "), e.picker && `préparé par ${e.picker}`, e.driver && `livré par ${e.driver}`, e.comment].filter(Boolean).join(", "), href: undefined });
   return (
     <>
       <Link href="/clients" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
@@ -66,10 +69,10 @@ export function ClientDetail({ client: c, errors, audit, justifs, notes }: { cli
         }
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="Erreurs au total" value={errors.length} tone={errors.length ? "warn" : "ok"} />
-        <Kpi index={1} label="90 derniers jours" value={errors.filter((e) => daysBetween(e.date) <= 90).length} tone="brand" />
-        <Kpi index={2} label="Erreur la plus fréquente" value={types[0]?.[1] ?? 0} sub={types[0]?.[0] || "–"} tone="info" />
-        <Kpi index={3} label="Dernière erreur" value={last ? daysBetween(last) : null} suffix=" j" sub={last ? `le ${fmtDate(last)}` : "aucune"} />
+        <Kpi index={0} label="Erreurs au total" value={errors.length} tone={errors.length ? "warn" : "ok"} detail={() => ({ rows: errors.map((e) => errorRow(e, own(e))), one: "erreur" })} />
+        <Kpi index={1} label="90 derniers jours" value={errors.filter((e) => daysBetween(e.date) <= 90).length} tone="brand" detail={() => ({ rows: errors.filter((e) => daysBetween(e.date) <= 90).map((e) => errorRow(e, own(e))), one: "erreur" })} />
+        <Kpi index={2} label="Erreur la plus fréquente" value={types[0]?.[1] ?? 0} sub={types[0]?.[0] || "–"} tone="info" detail={() => ({ note: types.length > 1 ? `Les autres types : ${types.slice(1).map(([t, n]) => `${t} (${n})`).join(", ")}.` : undefined, rows: errors.filter((e) => e.error_type === types[0]?.[0]).map((e) => errorRow(e, own(e))), one: "erreur" })} />
+        <Kpi index={3} label="Dernière erreur" value={last ? daysBetween(last) : null} suffix=" j" sub={last ? `le ${fmtDate(last)}` : "aucune"} detail={() => ({ note: "De la plus récente à la plus ancienne.", rows: errors.map((e) => errorRow(e, own(e))), one: "erreur" })} atZero />
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid min-w-0 content-start gap-6">

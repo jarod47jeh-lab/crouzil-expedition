@@ -10,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { EntityForm, useEditor } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import type { DetailRow } from "@/components/ui/kpi-detail";
+import { daysText, repairRow } from "@/components/app/detail-rows";
 import { PageHeader } from "@/components/ui/page-header";
 import { ASSET_KINDS, REPAIR_OPEN } from "@/lib/domain/constants";
-import { daysBetween, parse } from "@/lib/domain/dates";
+import { daysBetween, fmtDate, parse } from "@/lib/domain/dates";
 import type { Asset, AuditEntry, Repair } from "@/lib/types";
 import { nf, plural } from "@/lib/utils";
 import type { Purchase } from "@/lib/domain/achats";
@@ -31,7 +33,9 @@ export function AssetDetail({ asset: a, repairs, audit, assets, purchases }: { a
   const open = repairs.filter((r) => REPAIR_OPEN.includes(r.status));
   const vehicle = buildVehicles([{ ...a, active: true }], repairs, new Date().toISOString().slice(0, 10))[0];
   const cost = repairs.reduce((s, r) => s + (Number(r.cost) || 0), 0);
-  const immoDays = repairs.filter((r) => r.immobilized).reduce((s, r) => s + Math.max(1, daysBetween(r.observed_on, r.closed_on ? parse(r.closed_on) : undefined)), 0);
+  const stopped = (r: Repair) => Math.max(1, daysBetween(r.observed_on, r.closed_on ? parse(r.closed_on) : undefined));
+  const immoDays = repairs.filter((r) => r.immobilized).reduce((s, r) => s + stopped(r), 0);
+  const job = (r: Repair, x?: Partial<DetailRow>) => repairRow(r, { title: r.category, sub: `Constaté le ${fmtDate(r.observed_on)}${r.description ? `, ${r.description}` : ""}`, ...x });
   return (
     <>
       <Link href="/parc" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
@@ -118,10 +122,10 @@ export function AssetDetail({ asset: a, repairs, audit, assets, purchases }: { a
         </Card>
       </div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="Réparations en cours" value={open.length} tone={open.some((r) => r.immobilized) ? "bad" : open.length ? "warn" : "ok"} />
-        <Kpi index={1} label="Total des demandes" value={repairs.length} tone="info" />
-        <Kpi index={2} label="Jours d'immobilisation" value={immoDays} tone="violet" sub="cumul estimé" />
-        <Kpi index={3} label="Coût cumulé" value={cost} suffix=" €" sub="HT, montants saisis" />
+        <Kpi index={0} label="Réparations en cours" value={open.length} tone={open.some((r) => r.immobilized) ? "bad" : open.length ? "warn" : "ok"} detail={() => ({ rows: open.map((r) => job(r)), one: "réparation" })} />
+        <Kpi index={1} label="Total des demandes" value={repairs.length} tone="info" detail={() => ({ rows: repairs.map((r) => job(r)), one: "demande" })} />
+        <Kpi index={2} label="Jours d'immobilisation" value={immoDays} tone="violet" sub="cumul estimé" detail={() => ({ note: "Du jour constaté à la clôture, ou à aujourd'hui si ce n'est pas clos.", rows: repairs.filter((r) => r.immobilized).map((r) => job(r, { n: stopped(r), value: daysText(stopped(r)) })), one: "réparation", sum: daysText })} />
+        <Kpi index={3} label="Coût cumulé" value={cost} suffix=" €" sub="HT, montants saisis" detail={() => ({ rows: repairs.filter((r) => Number(r.cost)).sort((a, b) => Number(b.cost) - Number(a.cost)).map((r) => job(r, { n: Number(r.cost), value: `${nf(Number(r.cost))} €` })), one: "réparation", sum: (n) => `${nf(n)} €` })} />
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card>

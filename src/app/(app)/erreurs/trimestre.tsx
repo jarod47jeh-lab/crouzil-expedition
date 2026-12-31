@@ -7,10 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { Kpi } from "@/components/ui/kpi";
+import type { DetailRow, KpiDetail } from "@/components/ui/kpi-detail";
+import { errorRow } from "@/components/app/detail-rows";
 import { MONTHS, fmtDate } from "@/lib/domain/dates";
-import { IMPUTABLE_TARGET, quarterKpi, quarterRange } from "@/lib/domain/quarter";
+import { IMPUTABLE_TARGET, errorCost, quarterKpi, quarterRange } from "@/lib/domain/quarter";
 import type { DeliveryError } from "@/lib/types";
-import { nf } from "@/lib/utils";
+import { nf, plural } from "@/lib/utils";
 
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 export const quarterLabel = (start: string) => {
@@ -32,12 +34,21 @@ export function quarterStarts(months: string[], now = new Date()) {
 
 const pm = (v: number | null) => (v == null ? "–" : `${nf(v, 1)} ‰`);
 
-export function Trimester({ errors, volumes, start }: { errors: DeliveryError[]; volumes: Record<string, number>; start: string }) {
+export function Trimester({ errors, volumes, start, onEdit }: { errors: DeliveryError[]; volumes: Record<string, number>; start: string; onEdit?: (e: DeliveryError) => void }) {
   const k = useMemo(() => quarterKpi(errors, volumes, start), [errors, volumes, start]);
   const label = quarterLabel(start);
   const over = k.rateImputable != null && k.rateImputable > IMPUTABLE_TARGET;
   const weeks = k.weeks.map((w) => ({ w: fmtDate(w.week).slice(0, 5), Global: w.rateGlobal ?? 0, Imputable: w.rateImputable ?? 0 }));
   const top = (rows: { k: string; v: number }[], n = 8) => rows.slice(0, n).map((r) => ({ k: r.k.length > 28 ? r.k.slice(0, 27) + "…" : r.k, v: r.v }));
+
+  // les mêmes erreurs que celles comptées dans le taux
+  const rows = errors.filter((e) => k.window && e.date >= k.window.from && e.date <= k.window.to).sort((a, b) => b.date.localeCompare(a.date));
+  const line = (e: DeliveryError, x?: Partial<DetailRow>) => errorRow(e, { onClick: onEdit && (() => onEdit(e)), ...x });
+  const byWeek = (f: "rateGlobal" | "rateImputable", n: "errors" | "imputables"): KpiDetail => ({
+    note: `${nf(k[n])} erreurs divisées par ${nf(k.bl)} BL, multipliées par 1000. Voici le taux semaine par semaine.`,
+    rows: k.weeks.map((w) => ({ id: w.week, title: `Semaine du ${fmtDate(w.week)}`, sub: `${plural(w[n], "erreur")} sur ${nf(w.bl)} BL`, n: w[f] ?? 0, value: pm(w[f]) })),
+    one: "semaine",
+  });
 
   const summary = () =>
     [
@@ -95,7 +106,7 @@ export function Trimester({ errors, volumes, start }: { errors: DeliveryError[];
       </Card>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="Taux global, pour 1000 BL" value={k.rateGlobal} decimals={1} suffix=" ‰" sub={`${k.errors} erreurs sur ${nf(k.bl)} BL`} />
+        <Kpi index={0} label="Taux global, pour 1000 BL" value={k.rateGlobal} decimals={1} suffix=" ‰" sub={`${k.errors} erreurs sur ${nf(k.bl)} BL`} detail={() => (byWeek("rateGlobal", "errors"))} />
         <Kpi
           index={1}
           label="Taux imputable, pour 1000 BL"
@@ -104,9 +115,10 @@ export function Trimester({ errors, volumes, start }: { errors: DeliveryError[];
           suffix=" ‰"
           tone={over ? "bad" : "ink"}
           sub={`${k.imputables} erreurs · objectif proposé ${IMPUTABLE_TARGET} ‰`}
+          detail={() => byWeek("rateImputable", "imputables")}
         />
-        <Kpi index={2} label="Erreurs dans le taux" value={k.errors} sub={`dont ${k.client} commande client, ${k.unknown} sans cause${k.outside ? ` · ${k.outside} hors taux` : ""}`} />
-        <Kpi index={3} label="Coût estimé" value={k.cost} suffix=" €" sub="estimation indicative" />
+        <Kpi index={2} label="Erreurs dans le taux" value={k.errors} sub={`dont ${k.client} commande client, ${k.unknown} sans cause${k.outside ? ` · ${k.outside} hors taux` : ""}`} detail={() => ({ rows: rows.map((e) => line(e)), one: "erreur" })} />
+        <Kpi index={3} label="Coût estimé" value={k.cost} suffix=" €" sub="estimation indicative" detail={() => ({ note: "Estimation indicative : main-d'œuvre, livraison complémentaire et marchandise perdue.", rows: rows.map((e) => ({ c: errorCost(e), e })).sort((a, b) => b.c - a.c).map(({ c, e }) => line(e, { n: c, value: `${nf(c)} €` })), one: "erreur", sum: (n) => `${nf(n)} €` })} />
       </div>
 
       <Card>

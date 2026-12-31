@@ -10,6 +10,7 @@ import { Card, Empty } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { useEditor, useOpenOnNew } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import type { KpiDetail } from "@/components/ui/kpi-detail";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { NOTE_KINDS, NOTE_LEVELS, NOTE_SOURCES, NOTE_STATUS } from "@/lib/domain/constants";
@@ -62,6 +63,13 @@ export function NotesView({
   const todo = notes.filter((n) => n.status === "todo").length;
   const soon = notes.filter((n) => isActive(n) && ["late", "today", "tomorrow"].includes(bucketOf(n))).length;
   const permanent = notes.filter((n) => isActive(n) && n.permanent).length;
+  const list = (f: (n: DeliveryNote) => boolean): KpiDetail => ({
+    rows: notes
+      .filter(f)
+      .sort((a, b) => order(a) - order(b) || String(a.due_date).localeCompare(String(b.due_date)))
+      .map((n) => ({ id: n.id, title: n.client_name || "Sans client", sub: [n.permanent ? "À chaque livraison" : fmtDate(n.due_date), n.body].filter(Boolean).join(", "), tag: { t: NOTE_STATUS[n.status].label, tone: NOTE_STATUS[n.status].tone }, group: NOTE_LEVELS[n.level].label, ...(perms.write("remontees") ? { onClick: () => ed.edit(n) } : { href: n.client_id ? `/clients/${n.client_id}` : undefined }) })),
+    one: "remontée",
+  });
   const late = notes.filter((n) => isActive(n) && bucketOf(n) === "late").length;
 
   return (
@@ -85,10 +93,10 @@ export function NotesView({
       />
       <DepotBanner focus="quais" caption="Quais" summary={minimalSummary([], { quais: notes.filter((n) => n.status === "todo" && n.level === "attention").length })} />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="À traiter" value={todo} tone={todo ? "bad" : "ok"} icon={<Siren className="h-5 w-5" />} sub="pas encore prises en compte" />
-        <Kpi index={1} label="Aujourd'hui et demain" value={soon} tone={soon ? "warn" : "ok"} icon={<CalendarDays className="h-5 w-5" />} sub="y compris les échues non closes" />
-        <Kpi index={2} label="Consignes permanentes" value={permanent} tone="violet" icon={<Repeat className="h-5 w-5" />} sub="à chaque livraison" />
-        <Kpi index={3} label="Échues non closes" value={late} tone={late ? "bad" : "ok"} sub="date passée, à clore" />
+        <Kpi index={0} label="À traiter" value={todo} tone={todo ? "bad" : "ok"} icon={<Siren className="h-5 w-5" />} sub="pas encore prises en compte" detail={() => (list((n) => n.status === "todo"))} />
+        <Kpi index={1} label="Aujourd'hui et demain" value={soon} tone={soon ? "warn" : "ok"} icon={<CalendarDays className="h-5 w-5" />} sub="y compris les échues non closes" detail={() => (list((n) => isActive(n) && ["late", "today", "tomorrow"].includes(bucketOf(n))))} />
+        <Kpi index={2} label="Consignes permanentes" value={permanent} tone="violet" icon={<Repeat className="h-5 w-5" />} sub="à chaque livraison" detail={() => (list((n) => isActive(n) && n.permanent))} />
+        <Kpi index={3} label="Échues non closes" value={late} tone={late ? "bad" : "ok"} sub="date passée, à clore" detail={() => (list((n) => isActive(n) && bucketOf(n) === "late"))} />
       </div>
       <Tabs
         id="notes-tabs"

@@ -13,6 +13,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { EntityForm, useEditor } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import type { KpiDetail } from "@/components/ui/kpi-detail";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { saveRow, trashRows } from "@/lib/actions/crud";
@@ -49,6 +50,13 @@ export function QualificationsView({ tab, employees, types, quals }: { tab: Tab;
   );
   const n = (s: QualState) => cells.filter((c) => c.state === s).length;
   const [edit, setEdit] = useState<{ e: Employee | null; ty: QualificationType | null; q: Qualification | null } | null>(null);
+  const list = (s: QualState): KpiDetail => ({
+    rows: cells
+      .filter((c) => c.state === s)
+      .sort((a, b) => (a.expires || "9999").localeCompare(b.expires || "9999"))
+      .map((c) => ({ id: c.e.id + c.ty.id, title: c.e.name, sub: [c.ty.name, c.expires && `${s === "expired" ? "expirée depuis le" : "jusqu'au"} ${fmtDate(c.expires)}`].filter(Boolean).join(", "), group: c.ty.name, onClick: () => setEdit({ e: c.e, ty: c.ty, q: c.last }) })),
+    one: "qualification",
+  });
   const href = (k: Tab) => `/qualifications?tab=${k}`;
   return (
     <>
@@ -68,10 +76,10 @@ export function QualificationsView({ tab, employees, types, quals }: { tab: Tab;
         }
       />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi index={0} label="Qualifications valides" value={n("valid")} tone="ok" icon={<CheckCircle2 className="h-5 w-5" />} sub={`${pct(n("valid") + n("soon"), cells.filter((c) => c.state !== "none").length)} % des détenues à jour`} />
-        <Kpi index={1} label="À renouveler (60 j)" value={n("soon")} tone={n("soon") ? "warn" : "ok"} icon={<CalendarClock className="h-5 w-5" />} href={href("echeances")} />
-        <Kpi index={2} label="Expirées" value={n("expired")} tone={n("expired") ? "bad" : "ok"} icon={<AlertTriangle className="h-5 w-5" />} href={href("echeances")} />
-        <Kpi index={3} label="Obligatoires manquantes" value={n("missing")} tone={n("missing") ? "bad" : "ok"} icon={<AlertTriangle className="h-5 w-5" />} href={href("echeances")} />
+        <Kpi index={0} label="Qualifications valides" value={n("valid")} tone="ok" icon={<CheckCircle2 className="h-5 w-5" />} sub={`${pct(n("valid") + n("soon"), cells.filter((c) => c.state !== "none").length)} % des détenues à jour`} detail={() => (list("valid"))} />
+        <Kpi index={1} label="À renouveler (60 j)" value={n("soon")} tone={n("soon") ? "warn" : "ok"} icon={<CalendarClock className="h-5 w-5" />} detail={() => (list("soon"))} />
+        <Kpi index={2} label="Expirées" value={n("expired")} tone={n("expired") ? "bad" : "ok"} icon={<AlertTriangle className="h-5 w-5" />} detail={() => (list("expired"))} />
+        <Kpi index={3} label="Obligatoires manquantes" value={n("missing")} tone={n("missing") ? "bad" : "ok"} icon={<AlertTriangle className="h-5 w-5" />} detail={() => (list("missing"))} />
       </div>
       <Tabs
         id="qual-tabs"

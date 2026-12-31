@@ -15,6 +15,7 @@ import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EntityForm, useEditor } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import { errorRow } from "@/components/app/detail-rows";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { importErrors, saveVolume, type ImportedError } from "@/lib/actions/crud";
@@ -163,8 +164,8 @@ export function ErrorsView(p: Props) {
           </select>
         </div>
       )}
-      {p.tab === "dash" && <Dashboard {...p} inPeriod={inPeriod} label={label} />}
-      {p.tab === "trim" && <Trimester errors={p.errors} volumes={p.volumes} start={quarter} />}
+      {p.tab === "dash" && <Dashboard {...p} inPeriod={inPeriod} label={label} onEdit={canEdit ? openEdit : undefined} />}
+      {p.tab === "trim" && <Trimester errors={p.errors} volumes={p.volumes} start={quarter} onEdit={canEdit ? openEdit : undefined} />}
       {p.tab === "list" && <List {...p} inPeriod={inPeriod} onEdit={openEdit} respOf={respOf} />}
       {p.tab === "personnes" && <PeopleTab errors={p.errors} resp={p.resp} people={p.people} inPeriod={inPeriod} label={label} />}
       {p.tab === "import" && canEdit && <ImportTab {...p} />}
@@ -199,7 +200,7 @@ export function ErrorsView(p: Props) {
 }
 
 // ---------------------------------------------------------------------
-function Dashboard({ errors, volumes, settings, inPeriod, label, justifs, resp }: Props & { inPeriod: (d: string) => boolean; label: string }) {
+function Dashboard({ errors, volumes, settings, inPeriod, label, justifs, resp, onEdit }: Props & { inPeriod: (d: string) => boolean; label: string; onEdit?: (e: DeliveryError) => void }) {
   const target = Number(settings.conformity_target);
   const conf = conformity(errors, volumes, inPeriod);
   const rows = errors.filter((e) => inPeriod(e.date));
@@ -231,6 +232,8 @@ function Dashboard({ errors, volumes, settings, inPeriod, label, justifs, resp }
     });
     return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => ({ k: k.length > 28 ? k.slice(0, 27) + "…" : k, v }));
   };
+  const line = (e: DeliveryError, group?: string) => errorRow(e, { onClick: onEdit && (() => onEdit(e)), ...(group && { group }) });
+  const byDate = [...rows].sort((a, b) => b.date.localeCompare(a.date));
   const jDone = rows.filter((e) => justifs.some((j) => j.error_id === e.id)).length;
 
   return (
@@ -266,10 +269,10 @@ function Dashboard({ errors, volumes, settings, inPeriod, label, justifs, resp }
           )}
         </Card>
         <div className="grid grid-cols-2 gap-4">
-          <Kpi index={0} label="Erreurs" value={rows.length} tone="brand" icon={<PackageX className="h-5 w-5" />} sub={label} />
-          <Kpi index={1} label="Clients touchés" value={new Set(rows.map((e) => e.client_name)).size} tone="info" />
-          <Kpi index={2} label="Côté préparation" value={rows.filter((e) => originGroup(e.origin) === "Préparation").length} tone="violet" />
-          <Kpi index={3} label="Justifications" value={jDone} tone={jDone < rows.length ? "warn" : "ok"} icon={<MessageSquareText className="h-5 w-5" />} sub={`sur ${rows.length} erreurs`} />
+          <Kpi index={0} label="Erreurs" value={rows.length} tone="brand" icon={<PackageX className="h-5 w-5" />} sub={label} detail={() => ({ rows: byDate.map((e) => line(e)), one: "erreur" })} />
+          <Kpi index={1} label="Clients touchés" value={new Set(rows.map((e) => e.client_name)).size} tone="info" detail={() => ({ rows: [...new Set(rows.map((e) => e.client_name))].map((c) => ({ c, l: byDate.filter((e) => e.client_name === c) })).sort((a, b) => b.l.length - a.l.length).map(({ c, l }) => ({ id: c, title: c, sub: [...new Set(l.map((e) => e.error_type).filter(Boolean))].join(", "), n: l.length, value: String(l.length), href: l.find((e) => e.client_id) && `/clients/${l.find((e) => e.client_id)!.client_id}` })), one: "client", sum: (n) => plural(n, "erreur") })} />
+          <Kpi index={2} label="Côté préparation" value={rows.filter((e) => originGroup(e.origin) === "Préparation").length} tone="violet" detail={() => ({ rows: byDate.filter((e) => originGroup(e.origin) === "Préparation").map((e) => line(e, e.picker || "Préparateur non renseigné")), one: "erreur" })} />
+          <Kpi index={3} label="Justifications" value={jDone} tone={jDone < rows.length ? "warn" : "ok"} icon={<MessageSquareText className="h-5 w-5" />} sub={`sur ${rows.length} erreurs`} detail={() => ({ note: "La justification se remplit dans l'onglet Détail des erreurs.", rows: byDate.map((e) => line(e, justifs.some((j) => j.error_id === e.id) ? "Justifiée" : "À justifier")).sort((a, b) => a.group!.localeCompare(b.group!)), one: "erreur" })} atZero={rows.length > 0} />
         </div>
       </div>
       <div className="grid gap-6 xl:grid-cols-2">

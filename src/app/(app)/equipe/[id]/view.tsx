@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { EntityForm, useEditor } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import type { KpiDetail } from "@/components/ui/kpi-detail";
+import { daySpans, daysText, errorRow, spanText } from "@/components/app/detail-rows";
 import { PageHeader } from "@/components/ui/page-header";
 import { LEAVE_COLOR, LEAVE_LABEL, LEAVE_STATUS, LEAVE_TYPES, TEAM_TONE, TEAMS } from "@/lib/domain/constants";
 import type { balances } from "@/lib/domain/conges";
@@ -55,6 +57,12 @@ export function EmployeeDetail({
     }
     return rows;
   }, [marks, requests, year]);
+  // les périodes prises sur l'année pour un compteur, de la plus récente à la plus ancienne
+  const taken = (type: "CP" | "RTT" | "REC", stats: [string, number][]): KpiDetail => {
+    const l: string[] = [];
+    for (let d = new Date(year, 0, 1); d.getFullYear() === year; d = addDays(d, 1)) if (isWorkDay(d) && absencesOn(d, requests, marks)[0]?.type === type) l.push(iso(d));
+    return { stats: stats.map(([k, v]) => [k, nf(v, 1)]), rows: daySpans(l).reverse().map((s) => ({ id: s.from, title: spanText(s), sub: LEAVE_LABEL[type], n: s.n, value: daysText(s.n), group: s.from > t ? "À venir" : "Pris" })), one: "période", sum: daysText, empty: `Rien de pris en ${year}.` };
+  };
   const used = LEAVE_TYPES.filter((t) => monthly.some((r) => (r[t.k] as number) > 0));
 
   return (
@@ -118,10 +126,10 @@ export function EmployeeDetail({
       </Card>
       {!emp.freelance && (
         <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Kpi index={0} label={`CP restants ${year}`} value={bal.cpLeft} decimals={1} tone={bal.cpLeft < 0 ? "bad" : "ok"} sub={`${nf(bal.cpAcq, 1)} acquis, ${nf(bal.cpTaken, 1)} pris`} />
-          <Kpi index={1} label="RTT restants" value={bal.rttLeft} decimals={1} tone="info" sub={`${nf(emp.rtt_annual, 1)} par an`} />
-          <Kpi index={2} label="Récup. restante" value={bal.recLeft} decimals={1} tone="violet" sub={`${nf(emp.rec_due, 1)} jours dus`} />
-          <Kpi index={3} label="Erreurs liées" value={errors.length} tone={errors.length ? "warn" : "ink"} sub="préparation ou livraison" />
+          <Kpi index={0} label={`CP restants ${year}`} value={bal.cpLeft} decimals={1} tone={bal.cpLeft < 0 ? "bad" : "ok"} sub={`${nf(bal.cpAcq, 1)} acquis, ${nf(bal.cpTaken, 1)} pris`} detail={() => (taken("CP", [["Acquis dans l'année", Number(emp.cp_annual)], ["Report", Number(emp.cp_carryover)], ["Pris ou validés", bal.cpTaken], ["Restants", bal.cpLeft]]))} atZero />
+          <Kpi index={1} label="RTT restants" value={bal.rttLeft} decimals={1} tone="info" sub={`${nf(emp.rtt_annual, 1)} par an`} detail={() => (taken("RTT", [["Par an", Number(emp.rtt_annual)], ["Pris ou validés", bal.taken.RTT || 0], ["Restants", bal.rttLeft]]))} atZero />
+          <Kpi index={2} label="Récup. restante" value={bal.recLeft} decimals={1} tone="violet" sub={`${nf(emp.rec_due, 1)} jours dus`} detail={() => (taken("REC", [["Jours dus", Number(emp.rec_due)], ["Pris ou validés", bal.taken.REC || 0], ["Restants", bal.recLeft]]))} atZero />
+          <Kpi index={3} label="Erreurs liées" value={errors.length} tone={errors.length ? "warn" : "ink"} sub="préparation ou livraison" detail={() => ({ rows: errors.map((e) => errorRow(e)), one: "erreur" })} />
         </div>
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">

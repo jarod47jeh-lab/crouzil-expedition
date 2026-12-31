@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Empty } from "@/components/ui/card";
 import { EntityForm, useEditor, useOpenOnNew } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import type { DetailRow } from "@/components/ui/kpi-detail";
 import { PageHeader } from "@/components/ui/page-header";
 import { renameSection, saveRow, trashRows } from "@/lib/actions/crud";
 import { ProgressBar, TaskFollowUp } from "./follow-up";
@@ -251,6 +252,15 @@ export function TasksView({ tasks: initial, people }: { tasks: Task[]; people: s
   const followed = follow ? tasks.find((x) => x.id === follow.id) || null : null;
   const toggle = (t: Task) => setFollow({ id: t.id, mode: t.done ? "follow" : "close" });
   const openFollow = (t: Task) => setFollow({ id: t.id, mode: "follow" });
+  const line = (t: Task): DetailRow => ({
+    id: t.id,
+    title: t.title,
+    sub: [t.done ? t.done_at && `faite le ${fmtShort(t.done_at.slice(0, 10))}` : t.due_date && `pour le ${fmtShort(t.due_date)}`, t.assignee, t.closure_note || t.notes].filter(Boolean).join(", ") || undefined,
+    value: t.done ? undefined : `${t.progress || 0} %`,
+    tag: !t.done && t.due_date && daysBetween(t.due_date) >= 0 ? (daysBetween(t.due_date) ? { t: "En retard", tone: "bad" } : { t: "Aujourd'hui", tone: "warn" }) : undefined,
+    group: t.section,
+    onClick: () => openFollow(t),
+  });
   const remove = (t: Task) => {
     setHidden((h) => new Set(h).add(t.id));
     start(async () => {
@@ -306,10 +316,10 @@ export function TasksView({ tasks: initial, people }: { tasks: Task[]; people: s
         }
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="À faire" value={open.length} icon={<ListTodo className="h-5 w-5" />} sub={`dans ${plural(sections.filter((s) => s.tasks.some((t) => !t.done)).length, "rubrique")}`} />
-        <Kpi index={1} label="En retard ou pour aujourd'hui" value={urgent} tone={urgent ? "bad" : "ok"} icon={<Siren className="h-5 w-5" />} sub="selon l'échéance" />
-        <Kpi index={2} label="Faites cette semaine" value={doneWeek} tone="ok" icon={<CircleCheckBig className="h-5 w-5" />} sub="7 derniers jours" />
-        <Kpi index={3} label="Avancement" value={tasks.length ? Math.round(((tasks.length - open.length) / tasks.length) * 100) : 0} suffix=" %" tone="violet" sub={`${tasks.length - open.length} sur ${tasks.length} tâches`} />
+        <Kpi index={0} label="À faire" value={open.length} icon={<ListTodo className="h-5 w-5" />} sub={`dans ${plural(sections.filter((s) => s.tasks.some((t) => !t.done)).length, "rubrique")}`} detail={() => ({ rows: open.map(line), one: "tâche" })} />
+        <Kpi index={1} label="En retard ou pour aujourd'hui" value={urgent} tone={urgent ? "bad" : "ok"} icon={<Siren className="h-5 w-5" />} sub="selon l'échéance" detail={() => ({ rows: open.filter((t) => t.due_date && daysBetween(t.due_date) >= 0).sort((a, b) => a.due_date!.localeCompare(b.due_date!)).map(line), one: "tâche" })} />
+        <Kpi index={2} label="Faites cette semaine" value={doneWeek} tone="ok" icon={<CircleCheckBig className="h-5 w-5" />} sub="7 derniers jours" detail={() => ({ rows: tasks.filter((t) => t.done && t.done_at && daysBetween(t.done_at.slice(0, 10)) <= 7).map(line), one: "tâche" })} />
+        <Kpi index={3} label="Avancement" value={tasks.length ? Math.round(((tasks.length - open.length) / tasks.length) * 100) : 0} suffix=" %" tone="violet" sub={`${tasks.length - open.length} sur ${tasks.length} tâches`} detail={() => ({ note: "Part des tâches faites sur l'ensemble de la liste.", rows: tasks.map((t) => ({ ...line(t), group: t.done ? "Faites" : "À faire" })), one: "tâche" })} atZero={tasks.length > 0} />
       </div>
       <div className="mb-4 flex items-center gap-2">
         <button

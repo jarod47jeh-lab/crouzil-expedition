@@ -12,10 +12,11 @@ import { DataTable } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { useEditor, useOpenOnNew } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import type { KpiDetail } from "@/components/ui/kpi-detail";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { saveApprovers } from "@/lib/actions/achats";
-import { PURCHASE_KINDS, PURCHASE_STATUS, budget, isOpen, shownAmount, yearOf, type Purchase, type Quote } from "@/lib/domain/achats";
+import { PURCHASE_KINDS, PURCHASE_STATUS, budget, isAccepted, isOpen, shownAmount, yearOf, type Purchase, type Quote } from "@/lib/domain/achats";
 import { URGENCIES, URGENCY_TONE } from "@/lib/domain/constants";
 import { fmtDate } from "@/lib/domain/dates";
 import type { Asset, Repair } from "@/lib/types";
@@ -152,6 +153,14 @@ function Budget({ purchases, year }: { purchases: Purchase[]; year: number }) {
   const { lines, total } = budget(purchases, year);
   const now = new Date().getFullYear();
   const years = [...new Set([now, year, ...purchases.flatMap((p) => [yearOf(p.submitted_at), yearOf(p.decided_at), yearOf(p.closed_on)])])].filter((y): y is number => !!y).sort((a, b) => b - a);
+  const list = (f: (p: Purchase) => boolean, amount: (p: Purchase) => number | null): KpiDetail => ({
+    rows: purchases
+      .filter((p) => f(p) && Number(amount(p)))
+      .sort((a, b) => Number(amount(b)) - Number(amount(a)))
+      .map((p) => ({ id: p.id, title: p.title, sub: p.reason, n: Number(amount(p)), value: euros(amount(p)), tag: { t: PURCHASE_STATUS[p.status].label, tone: PURCHASE_STATUS[p.status].tone }, group: PURCHASE_KINDS[p.kind], href: `/achats/${p.id}` })),
+    one: "demande",
+    sum: euros,
+  });
   const max = Math.max(1, ...lines.map((l) => Math.max(l.asked, l.accepted, l.spent)));
   return (
     <div className="grid gap-6">
@@ -165,9 +174,9 @@ function Budget({ purchases, year }: { purchases: Purchase[]; year: number }) {
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Kpi index={0} label={`Demandé en ${year}`} value={total.asked} suffix=" €" sub="demandes envoyées, HT" />
-        <Kpi index={1} label="Accepté" value={total.accepted} suffix=" €" sub="accords donnés dans l'année, HT" />
-        <Kpi index={2} label="Dépensé" value={total.spent} suffix=" €" sub="montants réglés, HT" />
+        <Kpi index={0} label={`Demandé en ${year}`} value={total.asked} suffix=" €" sub="demandes envoyées, HT" detail={() => (list((p) => p.status !== "draft" && yearOf(p.submitted_at) === year, (p) => p.amount))} />
+        <Kpi index={1} label="Accepté" value={total.accepted} suffix=" €" sub="accords donnés dans l'année, HT" detail={() => (list((p) => isAccepted(p.status) && yearOf(p.decided_at) === year, (p) => p.approved_amount))} />
+        <Kpi index={2} label="Dépensé" value={total.spent} suffix=" €" sub="montants réglés, HT" detail={() => (list((p) => p.status === "done" && yearOf(p.closed_on) === year, (p) => p.final_amount))} />
       </div>
       <Card>
         <CardHeader title="Par type d'achat" subtitle={`Montants HT, ${year}`} />

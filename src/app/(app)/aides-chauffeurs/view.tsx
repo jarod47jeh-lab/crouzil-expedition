@@ -22,6 +22,7 @@ import { downloadWorkbook } from "@/lib/exports/workbook";
 import { canWrite } from "@/lib/perms";
 import { cn, plural } from "@/lib/utils";
 import { PersonStats, TeamCharts, type WeekHours } from "./charts";
+import { checksDetail, daysDetail, hoursDetail, weekRow } from "./details";
 import { ImportDialog } from "./import";
 import { PeriodPicker } from "./picker";
 
@@ -101,6 +102,13 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
   const toCheck = [forgotten && plural(forgotten, "fin oubliée", "fins oubliées"), flagged && `${flagged} pour la pause ou la durée`, asked && plural(asked, "correction demandée", "corrections demandées")].filter(Boolean).join(", ");
   // jour proposé : aujourd'hui sur la semaine en cours, sinon le premier jour sans saisie
   const suggest = (q: Person): NewDay => ({ employee: q.id, date: monday === current && !q.days.some((d) => d.date === today) ? today : all.find((x) => x <= today && !q.days.some((d) => d.date === x)) || (monday === current ? today : monday) });
+  // une ligne du détail ouvre la journée : la bonne personne, puis sa semaine à l'écran
+  const openDay = (id: string) => ({
+    onClick: () => {
+      pick(id);
+      requestAnimationFrame(() => document.getElementById("semaine-aide")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+    },
+  });
   const nav = "press grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-line bg-surface hover:bg-surface-2";
   const excel = async () => {
     setBusy(true);
@@ -183,10 +191,18 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
       ) : (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi index={0} label="Heures de la semaine" value={total} format={fmtDur} sub={`${fmtDur(before)} la semaine précédente`} />
-            <Kpi index={1} label="Journées saisies" value={everyDay.length} sub={done.length ? `${worked.length} sur ${people.length} aides, ${fmtDur(total / done.length)} par jour en moyenne` : `${worked.length} sur ${people.length} aides`} />
-            <Kpi index={2} label="Semaines à valider" value={waiting} tone={waiting ? "warn" : "ink"} sub={todo.length ? `dont ${todo.length} sur une autre période` : worked.length ? `${validated} sur ${worked.length} validées pour la semaine affichée` : "aucune en attente"} />
-            <Kpi index={3} label="Points à vérifier" value={forgotten + flagged + asked} tone={forgotten + asked ? "bad" : flagged ? "warn" : "ink"} sub={toCheck || "rien à signaler cette semaine"} />
+            <Kpi index={0} label="Heures de la semaine" value={total} format={fmtDur} sub={`${fmtDur(before)} la semaine précédente`} detail={() => (hoursDetail(people, openDay, before))} />
+            <Kpi index={1} label="Journées saisies" value={everyDay.length} sub={done.length ? `${worked.length} sur ${people.length} aides, ${fmtDur(total / done.length)} par jour en moyenne` : `${worked.length} sur ${people.length} aides`} detail={() => (daysDetail(people, today, openDay))} />
+            <Kpi index={2} label="Semaines à valider" value={waiting} tone={waiting ? "warn" : "ink"} sub={todo.length ? `dont ${todo.length} sur une autre période` : worked.length ? `${validated} sur ${worked.length} validées pour la semaine affichée` : "aucune en attente"} detail={() => ({
+                rows: [
+                  ...todo.map((x) => weekRow({ id: x.employee_id, name: names[x.employee_id] || "Aide-chauffeur" }, x.monday, STATE.todo)),
+                  ...[...people].sort((a, b) => +(weekState(b.week, b.days) === "todo") - +(weekState(a.week, a.days) === "todo")).map((x) => ({ ...weekRow(x, monday, STATE[weekState(x.week, x.days)], x.days), href: undefined, ...openDay(x.id) })),
+                ],
+                one: "semaine",
+              })} atZero />
+            <Kpi index={3} label="Points à vérifier" value={forgotten + flagged + asked} tone={forgotten + asked ? "bad" : flagged ? "warn" : "ink"} sub={toCheck || "rien à signaler cette semaine"} detail={() =>
+                checksDetail(people, today, rule, openDay, people.filter((x) => weekState(x.week, x.days) === "ask").map((x) => ({ id: "a" + x.id, title: x.name, sub: x.week?.ask || undefined, tag: { t: STATE.ask.label, tone: STATE.ask.tone }, group: STATE.ask.label, ...openDay(x.id) })))
+              } />
           </div>
           <Card className="overflow-hidden">
             <div className="hidden overflow-x-auto md:block">
@@ -258,7 +274,7 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
               })}
             </ul>
           </Card>
-          <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div id="semaine-aide" className="mt-4 grid scroll-mt-24 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
             <Detail key={p.id + monday} p={p} monday={monday} last={last} today={today} rule={rule} write={write} onAdd={(date) => setAdd({ employee: p.id, date })} drivers={drivers} trucks={trucks} />
             <div className="grid gap-4">
               {write && <Access key={p.id} p={p} />}

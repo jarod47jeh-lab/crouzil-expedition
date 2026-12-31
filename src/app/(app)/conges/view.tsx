@@ -15,6 +15,8 @@ import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { useEditor, useOpenOnNew } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import type { DetailRow } from "@/components/ui/kpi-detail";
+import { daySpans, daysText, spanText } from "@/components/app/detail-rows";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { decideLeave, setDayMarks, setFreelanceCall } from "@/lib/actions/crud";
@@ -536,10 +538,11 @@ function BalancesTab({ year, employees, leaves, marks }: Props) {
   const team = employees.filter((e) => !e.freelance && e.active);
   const rows = useMemo(() => team.map((e) => ({ ...e, b: balances(e, year, leaves, marks) })), [team, year, leaves, marks]);
 
-  const { monthly, byType, total } = useMemo(() => {
+  const { monthly, byType, total, days } = useMemo(() => {
     const monthly = MONTHS.map((m) => ({ m: m.slice(0, 3), ...Object.fromEntries(LEAVE_TYPES.map((t) => [t.k, 0])) })) as Record<string, number | string>[];
     const byType: Record<string, number> = {};
     let total = 0;
+    const days: { e: string; t: LeaveType; d: string }[] = [];
     for (let d = new Date(year, 0, 1); d.getFullYear() === year; d = addDays(d, 1)) {
       if (!isWorkDay(d)) continue;
       for (const a of absencesOn(d, leaves, marks)) {
@@ -547,9 +550,10 @@ function BalancesTab({ year, employees, leaves, marks }: Props) {
         monthly[d.getMonth()][a.type] = (monthly[d.getMonth()][a.type] as number) + 1;
         byType[a.type] = (byType[a.type] || 0) + 1;
         total++;
+        days.push({ e: a.employee_id, t: a.type, d: iso(d) });
       }
     }
-    return { monthly, byType, total };
+    return { monthly, byType, total, days };
   }, [year, leaves, marks, team]);
 
   const workDaysYear = useMemo(() => {
@@ -560,6 +564,14 @@ function BalancesTab({ year, employees, leaves, marks }: Props) {
   const unplanned = (byType.MAL || 0) + (byType.AUI || 0) + (byType.ABS || 0);
   const rate = workDaysYear && team.length ? (unplanned / (workDaysYear * team.length)) * 100 : 0;
   const used = LEAVE_TYPES.filter((t) => byType[t.k]);
+  // une ligne par personne et par motif, avec les périodes
+  const absences = (ok: (t: LeaveType) => boolean) =>
+    team
+      .flatMap((e) => used.filter((t) => ok(t.k)).map((t) => ({ e, t, l: days.filter((x) => x.e === e.id && x.t === t.k).map((x) => x.d) })))
+      .filter((x) => x.l.length)
+      .sort((a, b) => b.l.length - a.l.length)
+      .map(({ e, t, l }): DetailRow => ({ id: e.id + t.k, title: e.name, sub: `${t.label} : ${daySpans(l).map(spanText).join(", ")}`, n: l.length, value: daysText(l.length), group: t.label, href: `/equipe/${e.id}?y=${year}` }));
+  const isUnplanned = (t: LeaveType) => t === "MAL" || t === "AUI" || t === "ABS";
 
   return (
     <div className="grid gap-6">
@@ -573,10 +585,10 @@ function BalancesTab({ year, employees, leaves, marks }: Props) {
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="Jours d'absence" value={total} sub="jours ouvrés, tous motifs" />
-        <Kpi index={1} label="CP restants (équipe)" value={rows.reduce((s, r) => s + r.b.cpLeft, 0)} decimals={1} tone="info" />
-        <Kpi index={2} label="Absences non planifiées" value={unplanned} tone={unplanned ? "warn" : "ok"} sub="maladie, absent, injustifiée" />
-        <Kpi index={3} label="Taux d'absentéisme" value={rate} decimals={1} suffix=" %" tone={rate > 5 ? "bad" : "ok"} sub="non planifié, depuis janvier" />
+        <Kpi index={0} label="Jours d'absence" value={total} sub="jours ouvrés, tous motifs" detail={() => ({ note: `Jours ouvrés de ${year}, congés validés à venir compris.`, rows: absences(() => true), sum: daysText })} />
+        <Kpi index={1} label="CP restants (équipe)" value={rows.reduce((s, r) => s + r.b.cpLeft, 0)} decimals={1} tone="info" detail={() => ({ note: "Acquis de l'année et report, moins les congés payés validés.", rows: [...rows].sort((a, b) => b.b.cpLeft - a.b.cpLeft).map((r) => ({ id: r.id, title: r.name, sub: `${nf(r.b.cpAcq, 1)} acquis, ${nf(r.b.cpTaken, 1)} pris`, n: r.b.cpLeft, value: nf(r.b.cpLeft, 1), group: TEAMS[r.team], href: `/equipe/${r.id}?y=${year}` })), one: "personne", sum: (n) => nf(n, 1) })} atZero />
+        <Kpi index={2} label="Absences non planifiées" value={unplanned} tone={unplanned ? "warn" : "ok"} sub="maladie, absent, injustifiée" detail={() => ({ rows: absences(isUnplanned), sum: daysText })} />
+        <Kpi index={3} label="Taux d'absentéisme" value={rate} decimals={1} suffix=" %" tone={rate > 5 ? "bad" : "ok"} sub="non planifié, depuis janvier" detail={() => ({ note: "Jours non planifiés, divisés par les jours ouvrés depuis janvier multipliés par l'effectif.", stats: [["Jours non planifiés", nf(unplanned)], ["Jours ouvrés", nf(workDaysYear)], ["Effectif", nf(team.length)]], rows: absences(isUnplanned), sum: daysText })} />
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card>

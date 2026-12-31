@@ -14,6 +14,7 @@ import { fmtDur } from "@/lib/domain/worktime";
 import { buildPeriodWorkbook } from "@/lib/exports/aides";
 import { downloadWorkbook } from "@/lib/exports/workbook";
 import { cn, plural } from "@/lib/utils";
+import { checksDetail, daysDetail, hoursDetail, weekRow } from "./details";
 import { PeriodPicker } from "./picker";
 import { keepPerson, Marks, marks, STATE, sum, type DeskDay } from "./view";
 
@@ -42,6 +43,7 @@ export function PeriodView({ people, from, to, today, rule, selected }: { people
   const weeks = people.flatMap((q) => weeksOf(q).map((m) => stateOf(q, m)));
   const ok = weeks.filter((s) => s === "ok").length;
   const label = rangeLabel(from, to);
+  const openDay = (id: string, date: string) => ({ href: `/aides-chauffeurs?semaine=${mondayOf(date)}&aide=${id}` });
   const excel = async () => {
     setBusy(true);
     try {
@@ -81,10 +83,10 @@ export function PeriodView({ people, from, to, today, rule, selected }: { people
       ) : (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi index={0} label="Heures de la période" value={sum(all)} format={fmtDur} sub={done ? `${fmtDur(Math.round(sum(all) / done))} par jour en moyenne` : "aucune journée terminée"} />
-            <Kpi index={1} label="Journées saisies" value={all.length} sub={`${worked} sur ${people.length} aides`} />
-            <Kpi index={2} label="Semaines validées" value={ok} sub={`sur ${plural(weeks.length, "semaine travaillée", "semaines travaillées")}`} />
-            <Kpi index={3} label="Points à vérifier" value={forgotten + flagged} tone={forgotten ? "bad" : flagged ? "warn" : "ink"} sub={[forgotten && plural(forgotten, "fin oubliée", "fins oubliées"), flagged && `${flagged} pour la pause ou la durée`].filter(Boolean).join(", ") || "rien à signaler"} />
+            <Kpi index={0} label="Heures de la période" value={sum(all)} format={fmtDur} sub={done ? `${fmtDur(Math.round(sum(all) / done))} par jour en moyenne` : "aucune journée terminée"} detail={() => (hoursDetail(people, openDay))} />
+            <Kpi index={1} label="Journées saisies" value={all.length} sub={`${worked} sur ${people.length} aides`} detail={() => (daysDetail(people, today, openDay))} />
+            <Kpi index={2} label="Semaines validées" value={ok} sub={`sur ${plural(weeks.length, "semaine travaillée", "semaines travaillées")}`} detail={() => ({ rows: people.flatMap((q) => weeksOf(q).map((m) => weekRow(q, m, STATE[stateOf(q, m)], q.days.filter((d) => mondayOf(d.date) === m)))), one: "semaine" })} atZero />
+            <Kpi index={3} label="Points à vérifier" value={forgotten + flagged} tone={forgotten ? "bad" : flagged ? "warn" : "ink"} sub={[forgotten && plural(forgotten, "fin oubliée", "fins oubliées"), flagged && `${flagged} pour la pause ou la durée`].filter(Boolean).join(", ") || "rien à signaler"} detail={() => (checksDetail(people, today, rule, openDay))} />
           </div>
           <Card className="overflow-x-auto">
             <table className="w-full text-sm">

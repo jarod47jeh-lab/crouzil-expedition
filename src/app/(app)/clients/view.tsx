@@ -8,6 +8,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { EntityForm, useEditor } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
 import { PageHeader } from "@/components/ui/page-header";
+import type { DetailRow } from "@/components/ui/kpi-detail";
+import { plural } from "@/lib/utils";
 import { fmtDate } from "@/lib/domain/dates";
 import type { Client } from "@/lib/types";
 import { CLIENT_FIELDS } from "./fields";
@@ -16,6 +18,8 @@ type Row = Client & { n: number; last: string | null; n90: number };
 
 export function ClientsView({ rows }: { rows: Row[] }) {
   const ed = useEditor<Row>();
+  const line = (r: Row, x?: Partial<DetailRow>): DetailRow => ({ id: r.id, title: r.name, sub: [r.route && `Tournée ${r.route}`, r.contact_name, r.phone, r.last && `dernière erreur le ${fmtDate(r.last)}`].filter(Boolean).join(", ") || "Fiche à compléter", href: `/clients/${r.id}`, ...x });
+  const byErrors = [...rows].filter((r) => r.n).sort((a, b) => b.n - a.n);
   const recurring = rows.filter((r) => r.n90 >= 3);
   return (
     <>
@@ -32,10 +36,10 @@ export function ClientsView({ rows }: { rows: Row[] }) {
         }
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="Clients" value={rows.length} icon={<Building2 className="h-5 w-5" />} />
-        <Kpi index={1} label="Avec au moins une erreur" value={rows.filter((r) => r.n).length} tone="warn" />
-        <Kpi index={2} label="Récurrents (90 j)" value={recurring.length} tone={recurring.length ? "bad" : "ok"} icon={<Repeat className="h-5 w-5" />} sub="3 erreurs ou plus en 90 jours" />
-        <Kpi index={3} label="Sans contact renseigné" value={rows.filter((r) => !r.phone && !r.email).length} tone="info" icon={<TriangleAlert className="h-5 w-5" />} />
+        <Kpi index={0} label="Clients" value={rows.length} icon={<Building2 className="h-5 w-5" />} detail={() => ({ rows: rows.map((r) => line(r, { group: r.n ? "Avec erreur" : "Sans erreur", value: r.n ? plural(r.n, "erreur") : undefined })), one: "client" })} />
+        <Kpi index={1} label="Avec au moins une erreur" value={rows.filter((r) => r.n).length} tone="warn" detail={() => ({ rows: byErrors.map((r) => line(r, { n: r.n, value: String(r.n) })), one: "client", sum: (n) => plural(n, "erreur") })} />
+        <Kpi index={2} label="Récurrents (90 j)" value={recurring.length} tone={recurring.length ? "bad" : "ok"} icon={<Repeat className="h-5 w-5" />} sub="3 erreurs ou plus en 90 jours" detail={() => ({ note: "Clients avec 3 erreurs ou plus sur les 90 derniers jours.", rows: [...recurring].sort((a, b) => b.n90 - a.n90).map((r) => line(r, { n: r.n90, value: String(r.n90) })), one: "client", sum: (n) => plural(n, "erreur") })} />
+        <Kpi index={3} label="Sans contact renseigné" value={rows.filter((r) => !r.phone && !r.email).length} tone="info" icon={<TriangleAlert className="h-5 w-5" />} detail={() => ({ note: "Ni téléphone ni e-mail sur la fiche. Ouvrez-la pour les ajouter.", rows: rows.filter((r) => !r.phone && !r.email).map((r) => line(r)), one: "client" })} />
       </div>
       <DataTable
         rows={rows}

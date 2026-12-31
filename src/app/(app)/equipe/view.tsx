@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { EntityForm, useEditor } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import type { DetailRow } from "@/components/ui/kpi-detail";
 import { PageHeader } from "@/components/ui/page-header";
 import { TEAM_ORDER, TEAM_TONE, TEAMS } from "@/lib/domain/constants";
 import type { balances } from "@/lib/domain/conges";
@@ -49,6 +50,7 @@ export function EquipeView({ rows, year, qualTypes = [], quals = [], leaves = []
     if (st === "alert") return r.active && alertsOf(r) > 0;
     return true;
   });
+  const line = (e: Row): DetailRow => ({ id: e.id, title: e.name, sub: [e.job_title || "Fonction à renseigner", e.phone].filter(Boolean).join(", "), group: TEAMS[e.team], tag: absent.has(e.id) ? { t: LEAVE_LABEL[absent.get(e.id)!], tone: "warn" } : e.freelance ? { t: "Freelance", tone: "muted" } : undefined, href: `/equipe/${e.id}` });
   const perms = usePerms();
   const [studio, setStudio] = useState(false);
   return (
@@ -74,10 +76,10 @@ export function EquipeView({ rows, year, qualTypes = [], quals = [], leaves = []
         }
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="Effectif actif" value={active.length} icon={<Users className="h-5 w-5" />} />
-        <Kpi index={1} label="Chauffeurs et préparateurs" value={active.filter((r) => (r.team === "chauf" || r.team === "prep") && !r.freelance).length} tone="info" />
-        <Kpi index={2} label="Responsables, commande et direction" value={active.filter((r) => r.team === "resp" || r.team === "commande" || r.team === "bureau").length} tone="violet" />
-        <Kpi index={3} label="Freelances" value={active.filter((r) => r.freelance).length} tone="warn" />
+        <Kpi index={0} label="Effectif actif" value={active.length} icon={<Users className="h-5 w-5" />} detail={() => ({ rows: active.map(line), one: "personne" })} />
+        <Kpi index={1} label="Chauffeurs et préparateurs" value={active.filter((r) => (r.team === "chauf" || r.team === "prep") && !r.freelance).length} tone="info" detail={() => ({ rows: active.filter((r) => (r.team === "chauf" || r.team === "prep") && !r.freelance).map(line), one: "personne" })} />
+        <Kpi index={2} label="Responsables, commande et direction" value={active.filter((r) => r.team === "resp" || r.team === "commande" || r.team === "bureau").length} tone="violet" detail={() => ({ rows: active.filter((r) => r.team === "resp" || r.team === "commande" || r.team === "bureau").map(line), one: "personne" })} />
+        <Kpi index={3} label="Freelances" value={active.filter((r) => r.freelance).length} tone="warn" detail={() => ({ rows: active.filter((r) => r.freelance).map(line), one: "personne" })} />
       </div>
       <Card className="mb-5 flex flex-wrap items-center gap-2 p-3">
         <label className="relative">

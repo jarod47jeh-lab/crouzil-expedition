@@ -13,6 +13,7 @@ import { Card, CardHeader, Empty } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { useEditor, useOpenOnNew } from "@/components/ui/entity-form";
 import { Kpi } from "@/components/ui/kpi";
+import { daysText, repairRow } from "@/components/app/detail-rows";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { patchRows } from "@/lib/actions/crud";
@@ -130,6 +131,7 @@ function Dashboard({ repairs, assets }: { repairs: Repair[]; assets: Asset[] }) 
   const year = new Date().getFullYear();
   const closed = repairs.filter((r) => r.status === "F" && r.closed_on);
   const avgDelay = closed.length ? closed.reduce((s, r) => s + Math.max(0, daysBetween(r.observed_on, parse(r.closed_on!))), 0) / closed.length : null;
+  const delay = (r: Repair) => Math.max(0, daysBetween(r.observed_on, parse(r.closed_on!)));
   const cost = repairs.filter((r) => r.observed_on.startsWith(String(year))).reduce((s, r) => s + (Number(r.cost) || 0), 0);
 
   const byCat = REPAIR_CATS.map((c, i) => ({ name: c, value: repairs.filter((r) => r.category === c).length, color: CAT_COLOR[i] })).filter((x) => x.value);
@@ -143,10 +145,10 @@ function Dashboard({ repairs, assets }: { repairs: Repair[]; assets: Asset[] }) 
   return (
     <div className="grid gap-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi index={0} label="Ouvertes" value={open.length} icon={<Wrench className="h-5 w-5" />} tone="brand" sub="demandes non clôturées" href="/reparations?tab=list" />
-        <Kpi index={1} label="Bloquantes / immobilisés" value={crit.length} icon={<Siren className="h-5 w-5" />} tone={crit.length ? "bad" : "ok"} sub={`${assets.filter((a) => a.kind === "VEH").length} véhicules au parc`} />
-        <Kpi index={2} label="Délai moyen de clôture" value={avgDelay} decimals={1} suffix=" j" icon={<Timer className="h-5 w-5" />} tone="info" sub={`${closed.length} demandes terminées`} />
-        <Kpi index={3} label={`Coût ${year}`} value={cost} suffix=" €" tone="violet" sub="montants saisis (HT)" />
+        <Kpi index={0} label="Ouvertes" value={open.length} icon={<Wrench className="h-5 w-5" />} tone="brand" sub="demandes non clôturées" detail={() => ({ rows: open.map((r) => repairRow(r)), one: "demande" })} />
+        <Kpi index={1} label="Bloquantes / immobilisés" value={crit.length} icon={<Siren className="h-5 w-5" />} tone={crit.length ? "bad" : "ok"} sub={`${assets.filter((a) => a.kind === "VEH").length} véhicules au parc`} detail={() => ({ rows: crit.map((r) => repairRow(r)), one: "demande" })} />
+        <Kpi index={2} label="Délai moyen de clôture" value={avgDelay} decimals={1} suffix=" j" icon={<Timer className="h-5 w-5" />} tone="info" sub={`${closed.length} demandes terminées`} detail={() => ({ note: "Du jour constaté au jour de clôture, des plus longues aux plus rapides.", rows: [...closed].sort((a, b) => delay(b) - delay(a)).map((r) => repairRow(r, { n: delay(r), value: daysText(delay(r)), group: r.category })), one: "demande terminée", many: "demandes terminées" })} atZero />
+        <Kpi index={3} label={`Coût ${year}`} value={cost} suffix=" €" tone="violet" sub="montants saisis (HT)" detail={() => ({ rows: repairs.filter((r) => r.observed_on.startsWith(String(year)) && Number(r.cost)).sort((a, b) => Number(b.cost) - Number(a.cost)).map((r) => repairRow(r, { n: Number(r.cost), value: `${nf(Number(r.cost))} €`, group: r.category })), one: "demande", sum: (n) => `${nf(n)} €` })} />
       </div>
       <Card>
         <CardHeader title="En cours" subtitle="Immobilisés et bloquants en premier" />
