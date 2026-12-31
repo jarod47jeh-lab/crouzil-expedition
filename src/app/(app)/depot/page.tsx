@@ -4,7 +4,7 @@ import { getAssets, getEmployees, getLeaves, getMarks, getNotes, getRepairs } fr
 import { iso, today } from "@/lib/domain/dates";
 import { DepotView } from "./view";
 
-export const metadata = { title: "Plan du dépôt" };
+export const metadata = { title: "Vue 3D du dépôt" };
 
 export default async function DepotPage() {
   await requireModule("parc");

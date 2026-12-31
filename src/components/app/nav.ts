@@ -1,7 +1,7 @@
 import type { ModuleKey } from "@/lib/perms";
 import {
   Megaphone, Radio, LayoutDashboard, CalendarCheck2, Wrench, PackageX, NotebookPen, Users, Truck, Building2, History, Trash2, ShieldCheck, Settings2,
-  ListTodo, ShoppingCart, Sun, Warehouse, UsersRound, CheckSquare, HardHat, Award, Timer, BadgeEuro, Smartphone, type LucideIcon,
+  Forklift, ListTodo, ShoppingCart, Sun, Warehouse, UsersRound, CheckSquare, HardHat, Award, Timer, BadgeEuro, Smartphone, type LucideIcon,
 } from "lucide-react";
 
 export type Badge = "leaves" | "repairs" | "notes" | "tasks" | "field" | "purchases" | "hours";
@@ -50,14 +50,15 @@ export const SPACES: Space[] = [
     ],
   },
   {
-    key: "depot",
-    title: "Dépôt",
-    short: "Dépôt",
-    icon: Warehouse,
+    key: "parc",
+    title: "Parc",
+    short: "Parc",
+    icon: Forklift,
     items: [
-      { href: "/depot", label: "Plan du dépôt", icon: Warehouse, module: "parc" },
       { href: "/parc", label: "Véhicules et matériel", tab: "Véhicules", icon: Truck, module: "parc" },
       { href: "/reparations", label: "Réparations", icon: Wrench, badge: "repairs", module: "reparations" },
+      // vue 3D pour le plaisir des yeux : en dernier, et sans lien vers d'autres pages
+      { href: "/depot", label: "Vue 3D du dépôt", tab: "Vue 3D", icon: Warehouse, module: "parc" },
     ],
   },
   {

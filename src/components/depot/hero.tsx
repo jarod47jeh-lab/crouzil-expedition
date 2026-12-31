@@ -119,9 +119,6 @@ export function SelectionPanel({ s, sel, onClose, className }: { s: DepotSummary
       ) : (
         <p className="text-sm text-muted">Rien à signaler dans cette zone.</p>
       )}
-      <Link href={m.href} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-brand text-sm font-semibold text-brand-ink">
-        Ouvrir <ArrowRight className="h-4 w-4" />
-      </Link>
     </Panel>
   );
 }

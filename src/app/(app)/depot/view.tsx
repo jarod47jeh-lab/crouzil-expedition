@@ -42,7 +42,7 @@ export function DepotView({ assets, repairs, notes, employees, leaves, marks }: 
   }, [assets, repairs, notes, employees, leaves, marks]);
   return (
     <>
-      <PageHeader title="Plan du dépôt" icon={<Warehouse className="h-6 w-6" />} subtitle="Ayguesvives · zones, quais et véhicules en direct. Racks de 30 m sur 3 niveaux, plafond à 8 m." />
+      <PageHeader title="Vue 3D du dépôt" icon={<Warehouse className="h-6 w-6" />} subtitle="Ayguesvives · zones, quais et véhicules en direct. Racks de 30 m sur 3 niveaux, plafond à 8 m." />
       <div className="relative -mx-4 h-[62dvh] min-h-[380px] overflow-hidden border-y border-line bg-surface-2/40 sm:mx-0 sm:rounded-2xl sm:border">
         <Scene summary={s} selection={sel} onSelect={setSel} />
         <AnimatePresence>{sel && <SelectionPanel s={s} sel={sel} onClose={() => setSel(null)} className="absolute right-3 bottom-3 left-3 z-30 sm:left-auto sm:w-[340px]" />}</AnimatePresence>

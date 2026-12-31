@@ -3,7 +3,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { CanWrite, usePerms } from "@/components/app/perms-context";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { CalendarCheck2, CalendarClock, ChevronLeft, ChevronRight, ListTodo, Megaphone, Pencil, Plus, Radio, ShoppingCart, Smartphone, Trash2, Truck, Warehouse, Wrench, type LucideIcon } from "lucide-react";
+import { CalendarCheck2, CalendarClock, ChevronLeft, ChevronRight, ListTodo, Megaphone, Pencil, Plus, Radio, ShoppingCart, Smartphone, Trash2, Wrench, type LucideIcon } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -192,7 +192,6 @@ export function HomeView(p: Props) {
       ),
     },
   ].filter((x) => !!x);
-  const quais = dash.filter((n) => n.kind !== "recuperation" && n.level === "attention" && n.status === "todo").length;
   const summary = [todos.length ? `${plural(todos.length, "point")} à décider` : "Rien à décider", perms.read("remontees") && plural(dash.length, "livraison sensible", "livraisons sensibles")].filter(Boolean).join(", ");
 
   return (
@@ -216,21 +215,8 @@ export function HomeView(p: Props) {
           )}
         </div>
 
-        {/* la vue du dépôt reste dégagée ici */}
-        <div className="hidden items-end justify-between gap-3 lg:flex xl:col-span-2">
-          {perms.read("remontees") && (
-            <Link href="/remontees" className="glass flex h-10 items-center gap-2 !rounded-full px-4 text-sm font-semibold">
-              <i className={cn("h-2 w-2 rounded-full", quais ? "bg-warn" : "bg-ok")} />
-              {quais ? `Quais : ${plural(quais, "consigne")} à traiter` : "Quais : aucune consigne en attente"}
-            </Link>
-          )}
-          {perms.read("parc") && (
-            <div className="ml-auto flex gap-2">
-              <Link href="/depot" className="glass flex h-10 items-center gap-2 !rounded-full px-4 text-sm font-semibold"><Warehouse className="h-4 w-4" /> Plan du dépôt</Link>
-              <Link href="/parc" className="glass hidden h-10 items-center gap-2 !rounded-full px-4 text-sm font-semibold 2xl:flex"><Truck className="h-4 w-4" /> Véhicules</Link>
-            </div>
-          )}
-        </div>
+        {/* la vue du dépôt reste dégagée ici : elle décore, rien n'y est cliquable */}
+        <div className="hidden lg:block xl:col-span-2" aria-hidden />
 
         <div className="grid items-end gap-3.5 lg:col-start-2 xl:col-span-2 xl:grid-cols-[minmax(0,1.9fr)_minmax(270px,1fr)] xl:items-stretch">
           {h && (
