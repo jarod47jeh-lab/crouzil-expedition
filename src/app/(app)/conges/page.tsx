@@ -16,7 +16,8 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
   const month = sp.m != null && sp.m !== "" ? Math.max(0, Math.min(11, Number(sp.m))) : tab === "jour" ? day.getMonth() : t.getMonth();
 
   const sb = await createClient();
-  const from = `${year - 1}-12-01`, to = `${year + 1}-01-31`;
+  // jusqu'à la fin de l'année suivante : en décembre, les congés déjà posés pour le printemps doivent se voir
+  const from = `${year - 1}-12-01`, to = `${year + 1}-12-31`;
   const [employees, leaves, marks, calls, settings] = await Promise.all([
     getEmployees(sb),
     getLeaves(sb, from, to),
@@ -25,7 +26,8 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
     getSettings(sb),
   ]);
   // les demandes en attente hors période restent visibles dans l'onglet Demandes
-  const { data: pendingOther } = await sb.from("leave_requests").select("*").eq("status", "pending").is("deleted_at", null).or(`end_date.lt.${from},start_date.gt.${to}`);
+  const { data: pending } = await sb.from("leave_requests").select("*").eq("status", "pending").is("deleted_at", null);
+  const known = new Set(leaves.map((l) => l.id));
   return (
     <CongesView
       tab={tab}
@@ -33,7 +35,7 @@ export default async function CongesPage({ searchParams }: { searchParams: Promi
       year={year}
       month={month}
       employees={employees}
-      leaves={[...leaves, ...((pendingOther as typeof leaves) || [])]}
+      leaves={[...leaves, ...((pending as typeof leaves) || []).filter((l) => !known.has(l.id))]}
       marks={marks}
       calls={calls}
       settings={settings}

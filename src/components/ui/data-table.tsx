@@ -141,8 +141,8 @@ export function DataTable<T extends { id: string }>({
   const visible = filtered.slice(0, limit);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
+    <div className="glass min-w-0 overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2 p-3 sm:p-4">
         {searchText && (
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -188,9 +188,9 @@ export function DataTable<T extends { id: string }>({
         <div className="overflow-x-auto [contain:paint]">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-line bg-surface-2/50 text-xs font-medium text-muted">
+              <tr className="border-b border-(--track) text-[13px] text-muted">
                 {columns.map((c) => (
-                  <th key={c.key} className={cn("px-4 py-2.5 whitespace-nowrap", c.hideOnMobile && "hidden md:table-cell", c.className)}>
+                  <th key={c.key} className={cn("px-4 py-2.5 font-medium whitespace-nowrap sm:first:pl-5", c.hideOnMobile && "hidden md:table-cell", c.className)}>
                     {c.sort ? (
                       <button
                         className="inline-flex items-center gap-1 hover:text-ink"
@@ -216,7 +216,7 @@ export function DataTable<T extends { id: string }>({
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 12) * 0.015 } }}
                     exit={{ opacity: 0, x: -20 }}
-                    className={cn("group border-b border-line/70 last:border-0 hover:bg-surface-2/60", rowHref && "cursor-pointer")}
+                    className={cn("group border-b border-(--track) last:border-0 hover:bg-(--tile)", rowHref && "cursor-pointer")}
                     onClick={(e) => {
                       if (!rowHref) return;
                       if ((e.target as HTMLElement).closest("button,a,input,select")) return;
@@ -224,7 +224,7 @@ export function DataTable<T extends { id: string }>({
                     }}
                   >
                     {columns.map((c) => (
-                      <td key={c.key} className={cn("px-4 align-middle", dense ? "py-2" : "py-3", c.hideOnMobile && "hidden md:table-cell", c.className)}>
+                      <td key={c.key} className={cn("px-4 align-middle sm:first:pl-5", dense ? "py-2" : "py-3", c.hideOnMobile && "hidden md:table-cell", c.className)}>
                         {c.cell(r)}
                       </td>
                     ))}
@@ -232,17 +232,17 @@ export function DataTable<T extends { id: string }>({
                       <td className="px-2 py-2 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100">
                           {onEdit && (
-                            <button onClick={() => onEdit(r)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-surface hover:text-brand" title="Modifier" aria-label="Modifier">
+                            <button onClick={() => onEdit(r)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-(--track) hover:text-brand" title="Modifier" aria-label="Modifier">
                               <Pencil className="h-4 w-4" />
                             </button>
                           )}
                           {table && (
-                            <button onClick={() => remove(r)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-surface hover:text-bad" title="Supprimer" aria-label="Supprimer">
+                            <button onClick={() => remove(r)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-(--track) hover:text-bad" title="Supprimer" aria-label="Supprimer">
                               <Trash2 className="h-4 w-4" />
                             </button>
                           )}
                           {rowHref && (
-                            <Link href={rowHref(r)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-surface" aria-label="Ouvrir">
+                            <Link href={rowHref(r)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-(--track)" aria-label="Ouvrir">
                               <ChevronRight className="h-4 w-4" />
                             </Link>
                           )}
@@ -257,7 +257,7 @@ export function DataTable<T extends { id: string }>({
         </div>
       )}
       {filtered.length > limit && (
-        <div className="border-t border-line p-3 text-center">
+        <div className="border-t border-(--track) p-3 text-center">
           <Button variant="ghost" size="sm" onClick={() => setLimit((l) => l + pageSize)}>
             Afficher plus ({filtered.length - limit} restants)
           </Button>

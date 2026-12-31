@@ -1,11 +1,12 @@
 "use client";
+import { PANEL, PanelHead } from "@/components/ui/panel";
 import { workOf, type HelperDay } from "@/lib/domain/aides";
 import { fmtShort } from "@/lib/domain/dates";
 import { fmtDur } from "@/lib/domain/worktime";
 import { cn } from "@/lib/utils";
 import { Columns, RING } from "../home-charts";
 
-export const PANEL = "glass min-w-0 p-4 sm:p-5";
+export { PANEL, PanelHead };
 export interface WeekHours {
   monday: string;
   min: number;
@@ -13,18 +14,6 @@ export interface WeekHours {
 /** Couleur d'une personne : la même partout, dans l'ordre de la liste */
 export const colorOf = (i: number) => RING[i] ?? "var(--muted)";
 const mean = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
-
-export function PanelHead({ title, note, children }: { title: React.ReactNode; note?: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-      <div className="min-w-0">
-        <h2 className="text-[17px] leading-tight">{title}</h2>
-        {note && <p className="mt-1 text-[13px] text-muted">{note}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
 
 /** Heures du jour montrées par les barres, à l'heure ronde, communes à toute la semaine */
 export type Scale = [number, number];

@@ -134,7 +134,7 @@ export interface Col {
   href?: string;
 }
 /** Colonnes, chiffre au-dessus. Une limite éventuelle est tracée en pointillés. */
-export function Columns({ data, limit }: { data: Col[]; limit?: { value: number; label: string } }) {
+export function Columns({ data, limit, stay }: { data: Col[]; stay?: boolean; limit?: { value: number; label: string } }) {
   const max = Math.max(1, limit?.value || 0, ...data.map((d) => d.value + (d.extra || 0)));
   const h = (v: number) => `${(v / max) * 100}%`;
   return (
@@ -153,7 +153,7 @@ export function Columns({ data, limit }: { data: Col[]; limit?: { value: number;
                 {!!d.extra && <i className="min-h-0 w-full rounded-t-md rounded-b-[3px] border border-dashed border-muted" style={{ flex: d.extra }} />}
                 <b className="tabular absolute inset-x-0 bottom-full pb-0.5 text-center text-xs font-semibold whitespace-nowrap">{d.text ?? (d.value + (d.extra || 0) || "")}</b>
               </div>
-              {d.href && <Link href={d.href} aria-label={d.title} className="absolute -inset-x-0.5 -top-6 -bottom-1 rounded-lg hover:bg-(--tile)" />}
+              {d.href && <Link href={d.href} scroll={!stay} aria-current={stay && d.on ? "date" : undefined} aria-label={d.title} className="absolute -inset-x-0.5 -top-6 -bottom-1 rounded-lg hover:bg-(--tile)" />}
             </div>
           ))}
         </div>

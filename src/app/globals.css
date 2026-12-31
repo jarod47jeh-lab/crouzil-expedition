@@ -53,6 +53,8 @@
   --navy: #1c2f5c;
   --amber: #e8731a;
   --glass: rgb(255 251 246 / 0.9);
+  /* le même ton, opaque : têtes et colonnes de tableau qui restent en place */
+  --solid: #fffaf5;
   --glass-line: rgb(90 45 30 / 0.14);
   --tile: rgb(120 60 40 / 0.06);
   --track: rgb(120 60 40 / 0.14);
@@ -85,6 +87,7 @@
   --navy: #9db3e6;
   --amber: #f3a25a;
   --glass: rgb(31 19 17 / 0.86);
+  --solid: #1f1412;
   --glass-line: rgb(255 226 212 / 0.14);
   --tile: rgb(255 226 212 / 0.07);
   --track: rgb(255 226 212 / 0.14);

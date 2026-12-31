@@ -131,7 +131,7 @@ export function CellEditor({
                   type="button"
                   disabled={pending}
                   onClick={() => apply("PRES", "Présent enregistré")}
-                  className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-semibold", current.type === "PRES" ? "border-ink" : "border-line")}
+                  className={cn("min-h-9 rounded-full border px-3 text-[13px] font-medium", current.type === "PRES" ? "border-ink" : "border-line hover:bg-surface-2")}
                 >
                   Présent
                 </button>
@@ -142,10 +142,9 @@ export function CellEditor({
                     disabled={pending}
                     onClick={() => apply(t.k, `${t.label} enregistré`)}
                     title={t.label}
-                    className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-semibold", current.type === t.k ? "border-ink" : "border-transparent")}
-                    style={{ background: `color-mix(in srgb, ${t.color} 22%, transparent)`, color: t.color }}
+                    className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium", current.type === t.k ? "border-ink" : "border-line hover:bg-surface-2")}
                   >
-                    {t.k} <span className="font-semibold opacity-80">· {t.label}</span>
+                    <i aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: t.color }} /> {t.label}
                   </button>
                 ))}
               </div>
