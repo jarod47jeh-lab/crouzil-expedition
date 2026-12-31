@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { usePerms } from "@/components/app/perms-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, Empty } from "@/components/ui/card";
+import { Empty } from "@/components/ui/card";
 import { Dialog, DialogCancel } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Kpi } from "@/components/ui/kpi";
@@ -21,7 +21,8 @@ import { buildHelpersWorkbook, downloadHelperPdf } from "@/lib/exports/aides";
 import { downloadWorkbook } from "@/lib/exports/workbook";
 import { canWrite } from "@/lib/perms";
 import { cn, plural } from "@/lib/utils";
-import { PersonStats, TeamCharts, type WeekHours } from "./charts";
+import { Area, Rings, Stems, Steps } from "../home-charts";
+import { Axis, colorOf, DayBar, PANEL, PanelHead, PersonStats, scaleOf, TeamCharts, type Scale, type WeekHours } from "./charts";
 import { checksDetail, daysDetail, hoursDetail, weekRow } from "./details";
 import { ImportDialog } from "./import";
 import { PeriodPicker } from "./picker";
@@ -109,7 +110,12 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
       requestAnimationFrame(() => document.getElementById("semaine-aide")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
     },
   });
-  const nav = "press grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-line bg-surface hover:bg-surface-2";
+  const nav = "press grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-(--track)";
+  const scale = scaleOf(everyDay);
+  const states = people.map((x) => weekState(x.week, x.days));
+  const count = (s: (typeof states)[number]) => states.filter((x) => x === s).length;
+  // heures cumulées, jour après jour, jusqu'à aujourd'hui
+  const climb = [0, ...cols.filter((x) => x <= today).map((x) => sum(everyDay.filter((d) => d.date <= x)))];
   const excel = async () => {
     setBusy(true);
     try {
@@ -148,8 +154,8 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
       />
 
       {todo.length > 0 && (
-        <Card className="mb-4 border-warn/40 bg-warn/8 px-5 py-3.5">
-          <p className="text-sm font-medium">
+        <section className={cn(PANEL, "mb-3.5 !border-warn/50")}>
+          <p className="text-sm font-semibold">
             {todo.length === 1 ? "Une autre semaine attend" : `${todo.length} autres semaines attendent`} une validation
           </p>
           <ul className="mt-1 flex flex-wrap gap-x-5 text-sm">
@@ -161,127 +167,159 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-3.5 flex flex-wrap items-center gap-2">
+        <div className="glass flex max-w-full items-center gap-1 !rounded-full p-1">
         <Link className={nav} href={`/aides-chauffeurs?semaine=${shift(monday, -7)}${who}`} aria-label="Semaine précédente">
           <ChevronLeft className="h-4 w-4" />
         </Link>
-        <p className="min-w-0 px-1 font-medium">Semaine {weekLabel(monday, last)}</p>
+        <p className={cn("min-w-0 py-1 pl-1 text-[15px] font-semibold", monday < current ? "pr-1" : "pr-4")}>Semaine {weekLabel(monday, last)}</p>
         {monday < current && (
-          <>
             <Link className={nav} href={`/aides-chauffeurs?semaine=${shift(monday, 7)}${who}`} aria-label="Semaine suivante">
               <ChevronRight className="h-4 w-4" />
             </Link>
+        )}
+        </div>
+        {monday < current && (
             <Link className="inline-flex min-h-10 items-center px-2 text-sm text-brand hover:underline" href={`/aides-chauffeurs${p ? `?aide=${p.id}` : ""}`}>
               Cette semaine
             </Link>
-          </>
         )}
         <PeriodPicker today={today} aide={p?.id} />
       </div>
 
       {!p ? (
-        <Card>
+        <section className={PANEL}>
           <Empty icon={<UsersRound className="h-5 w-5" />} title="Aucun aide-chauffeur">
             Les collaborateurs actifs dont le poste est « Aide-chauffeur » apparaissent ici.
           </Empty>
-        </Card>
+        </section>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi index={0} label="Heures de la semaine" value={total} format={fmtDur} sub={`${fmtDur(before)} la semaine précédente`} detail={() => (hoursDetail(people, openDay, before))} />
-            <Kpi index={1} label="Journées saisies" value={everyDay.length} sub={done.length ? `${worked.length} sur ${people.length} aides, ${fmtDur(total / done.length)} par jour en moyenne` : `${worked.length} sur ${people.length} aides`} detail={() => (daysDetail(people, today, openDay))} />
-            <Kpi index={2} label="Semaines à valider" value={waiting} tone={waiting ? "warn" : "ink"} sub={todo.length ? `dont ${todo.length} sur une autre période` : worked.length ? `${validated} sur ${worked.length} validées pour la semaine affichée` : "aucune en attente"} detail={() => ({
+          <div className="mb-3.5 grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
+            <Kpi glass index={0} label="Heures de la semaine" value={total} format={fmtDur} sub={`${fmtDur(before)} la semaine précédente`} detail={() => hoursDetail(people, openDay, before)}>
+              <Area values={climb} />
+            </Kpi>
+            <Kpi glass index={1} label="Journées saisies" value={everyDay.length} sub={done.length ? `${worked.length} sur ${people.length} aides, ${fmtDur(total / done.length)} par jour en moyenne` : `${worked.length} sur ${people.length} aides`} detail={() => daysDetail(people, today, openDay)}>
+              <Stems on={worked.length} total={people.length} />
+            </Kpi>
+            <Kpi glass index={2} label="Semaines à valider" value={waiting} tone={waiting ? "warn" : "ink"} sub={todo.length ? `dont ${todo.length} sur une autre période` : worked.length ? `${validated} sur ${worked.length} validées pour la semaine affichée` : "aucune en attente"} detail={() => ({
                 rows: [
                   ...todo.map((x) => weekRow({ id: x.employee_id, name: names[x.employee_id] || "Aide-chauffeur" }, x.monday, STATE.todo)),
                   ...[...people].sort((a, b) => +(weekState(b.week, b.days) === "todo") - +(weekState(a.week, a.days) === "todo")).map((x) => ({ ...weekRow(x, monday, STATE[weekState(x.week, x.days)], x.days), href: undefined, ...openDay(x.id) })),
                 ],
                 one: "semaine",
-              })} atZero />
-            <Kpi index={3} label="Points à vérifier" value={forgotten + flagged + asked} tone={forgotten + asked ? "bad" : flagged ? "warn" : "ink"} sub={toCheck || "rien à signaler cette semaine"} detail={() =>
+              })} atZero>
+              <Steps items={[["À signer", count("open") + count("ask")], ["À valider", count("todo")], ["Validées", count("ok")]]} />
+            </Kpi>
+            <Kpi glass index={3} label="Points à vérifier" value={forgotten + flagged + asked} tone={forgotten + asked ? "bad" : flagged ? "warn" : "ink"} sub={toCheck || "rien à signaler cette semaine"} detail={() =>
                 checksDetail(people, today, rule, openDay, people.filter((x) => weekState(x.week, x.days) === "ask").map((x) => ({ id: "a" + x.id, title: x.name, sub: x.week?.ask || undefined, tag: { t: STATE.ask.label, tone: STATE.ask.tone }, group: STATE.ask.label, ...openDay(x.id) })))
-              } />
+              }>
+              <Steps items={[["Fins", forgotten], ["Pauses", flagged], ["Demandes", asked]]} />
+            </Kpi>
           </div>
-          <Card className="overflow-hidden">
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-line bg-surface-2/50 text-left text-[13px] text-muted">
-                    <th className="px-4 py-2.5 font-medium">Aide-chauffeur</th>
-                    {cols.map((x) => (
-                      <th key={x} className="px-3 py-2.5 font-medium whitespace-nowrap">
-                        {dayName(x)} {Number(x.slice(8))}
-                      </th>
-                    ))}
-                    <th className="px-3 py-2.5 text-right font-medium">Total</th>
-                    <th className="px-4 py-2.5 font-medium">Semaine</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {people.map((q) => {
-                    const s = STATE[weekState(q.week, q.days)];
-                    return (
-                      <tr key={q.id} onClick={() => pick(q.id)} className={cn("cursor-pointer border-b border-line align-top last:border-0", q.id === p.id ? "bg-brand/5" : "hover:bg-surface-2/50")}>
-                        <td className="px-4 py-3">
-                          <button type="button" aria-pressed={q.id === p.id} className="text-left font-medium">
-                            {q.name}
-                          </button>
-                        </td>
-                        {cols.map((x) => {
-                          const d = q.days.find((y) => y.date === x);
-                          return (
-                            <td key={x} className="px-3 py-3">
-                              {d ? (
-                                <>
-                                  <p className="tabular font-medium">{d.end_min == null ? "–" : fmtDur(workOf(d))}</p>
-                                  <p className="tabular text-xs whitespace-nowrap text-muted">{d.end_min == null ? `depuis ${fmtDur(d.start_min)}` : `${fmtDur(d.start_min)} à ${fmtDur(d.end_min)}`}</p>
-                                  <Marks list={marks(d, today, rule)} />
-                                </>
-                              ) : (
-                                <span className="text-muted">–</span>
-                              )}
-                            </td>
-                          );
-                        })}
-                        <td className="tabular px-3 py-3 text-right font-medium">{fmtDur(sum(q.days))}</td>
-                        <td className="px-4 py-3">
-                          <Badge tone={s.tone}>{s.label}</Badge>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <ul className="divide-y divide-line md:hidden">
-              {people.map((q) => {
-                const s = STATE[weekState(q.week, q.days)];
-                return (
-                  <li key={q.id}>
-                    <button type="button" aria-pressed={q.id === p.id} onClick={() => pick(q.id)} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left", q.id === p.id && "bg-brand/5")}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{q.name}</span>
-                        <Badge tone={s.tone} className="mt-1">
+          <section className={PANEL}>
+            <PanelHead title="La semaine de l'équipe" note="Une ligne ouvre la semaine de la personne, juste en dessous" />
+            <div className="grid items-center gap-6 xl:grid-cols-[180px_minmax(0,1fr)]">
+              <div className="hidden xl:block">
+                <Rings values={people.map((x) => sum(x.days))} full={35 * 60} value={fmtDur(total)} label="au total cette semaine" />
+                <p className="text-center text-xs text-muted">Plein à 35 h</p>
+              </div>
+              <div className="hidden overflow-x-auto lg:block">
+                <table style={{ minWidth: 250 + cols.length * 116 }} className="w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-1.5 text-sm">
+                  <thead>
+                    <tr className="text-left text-[13px] text-muted">
+                      <th className="w-[180px] px-3 font-medium xl:w-[210px]">Aide-chauffeur</th>
+                      {cols.map((x) => (
+                        <th key={x} className={cn("px-1 text-center font-medium whitespace-nowrap", x === today && "font-bold text-ink")}>
+                          {dayName(x)} {Number(x.slice(8))}
+                        </th>
+                      ))}
+                      <th className="w-[76px] px-3 text-right font-medium">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {people.map((q, i) => {
+                      const s = STATE[states[i]];
+                      const on = q.id === p.id;
+                      return (
+                        <tr key={q.id} onClick={() => pick(q.id)} className={cn("group cursor-pointer", on ? "[&>td]:bg-(--track)" : "hover:[&>td]:bg-(--tile)")}>
+                          <td className="rounded-l-2xl py-2 pr-2 pl-3">
+                            <button type="button" aria-pressed={on} className="flex items-center gap-2 text-left font-semibold">
+                              <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorOf(i) }} />
+                              {q.name}
+                            </button>
+                            <Badge tone={s.tone} className="mt-1">
+                              {s.label}
+                            </Badge>
+                          </td>
+                          {cols.map((x) => {
+                            const d = q.days.find((y) => y.date === x);
+                            return (
+                              // hauteur fictive : la case remplit alors toute la ligne
+                              <td key={x} className="h-px px-[3px] py-2">
+                                {d ? (
+                                  <div className="tile flex h-full min-h-16 flex-col justify-center px-1 py-2 text-center">
+                                    <p className="tabular text-[15px] leading-tight font-semibold">{d.end_min == null ? "–" : fmtDur(workOf(d))}</p>
+                                    <p className="tabular text-xs whitespace-nowrap text-muted">{d.end_min == null ? `depuis ${fmtDur(d.start_min)}` : `${fmtDur(d.start_min)} à ${fmtDur(d.end_min)}`}</p>
+                                    <DayBar d={d} scale={scale} color={colorOf(i)} className="mx-1.5 mt-1.5 h-[5px]" />
+                                    <Marks list={marks(d, today, rule)} className="justify-center" />
+                                  </div>
+                                ) : (
+                                  <div className="grid h-full min-h-16 place-items-center rounded-[0.95rem] border border-dashed border-(--track) text-muted">{x <= today && "–"}</div>
+                                )}
+                              </td>
+                            );
+                          })}
+                          <td className="tabular rounded-r-2xl py-2 pr-3 pl-2 text-right text-base font-semibold">{fmtDur(sum(q.days))}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <ul className="-mx-2 grid gap-1.5 md:grid-cols-2 lg:hidden">
+                {people.map((q, i) => {
+                  const s = STATE[states[i]];
+                  return (
+                    <li key={q.id}>
+                      <button type="button" aria-pressed={q.id === p.id} onClick={() => pick(q.id)} className={cn("block w-full rounded-2xl px-3 py-3 text-left", q.id === p.id ? "bg-(--track)" : "bg-(--tile)")}>
+                        <span className="flex items-center gap-2">
+                          <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorOf(i) }} />
+                          <span className="min-w-0 flex-1 truncate font-semibold">{q.name}</span>
+                          <span className="tabular text-base font-semibold">{fmtDur(sum(q.days))}</span>
+                        </span>
+                        <span className="mt-2.5 grid auto-cols-fr grid-flow-col gap-1.5" aria-hidden>
+                          {cols.map((x) => {
+                            const d = q.days.find((y) => y.date === x);
+                            return (
+                              <span key={x} className="grid gap-1 text-center text-xs text-muted">
+                                {dayName(x).slice(0, 3)}
+                                {d ? <DayBar d={d} scale={scale} color={colorOf(i)} /> : <span className="h-1.5 rounded-full border border-dashed border-(--track)" />}
+                              </span>
+                            );
+                          })}
+                        </span>
+                        <Badge tone={s.tone} className="mt-2.5">
                           {s.label}
                         </Badge>
-                      </span>
-                      <span className="tabular font-medium">{fmtDur(sum(q.days))}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-          <div id="semaine-aide" className="mt-4 grid scroll-mt-24 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <Detail key={p.id + monday} p={p} monday={monday} last={last} today={today} rule={rule} write={write} onAdd={(date) => setAdd({ employee: p.id, date })} drivers={drivers} trucks={trucks} />
-            <div className="grid gap-4">
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </section>
+          <div id="semaine-aide" className="mt-3.5 grid scroll-mt-24 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <Detail key={p.id + monday} p={p} scale={scale} color={colorOf(people.indexOf(p))} monday={monday} last={last} today={today} rule={rule} write={write} onAdd={(date) => setAdd({ employee: p.id, date })} drivers={drivers} trucks={trucks} />
+            <div className="grid gap-3.5">
+              <PersonStats key={"s" + p.id} id={p.id} name={p.name} days={p.days} history={p.history} />
               {write && <Access key={p.id} p={p} />}
-              <PersonStats key={"s" + p.id} name={p.name} days={p.days} history={p.history} />
             </div>
           </div>
-          <TeamCharts history={history} people={people.map((x) => ({ name: x.name, min: sum(x.days) }))} week={weekLabel(monday, last)} />
+          <TeamCharts history={history} people={people} selected={p.id} onPick={(id) => openDay(id).onClick()} />
         </>
       )}
       {add && <DayDialog key={add.employee + add.date} people={people} employee={add.employee} date={add.date} today={today} drivers={drivers} trucks={trucks} onClose={() => setAdd(null)} onSaved={pick} />}
@@ -290,9 +328,9 @@ export function HelpersView({ people, monday, today, todo, names, rule, selected
   );
 }
 
-export const Marks = ({ list }: { list: { t: string; tone: Tone }[] }) =>
+export const Marks = ({ list, className }: { list: { t: string; tone: Tone }[]; className?: string }) =>
   list.length ? (
-    <div className="mt-1 flex flex-wrap gap-1">
+    <div className={cn("mt-1.5 flex flex-wrap gap-1", className)}>
       {list.map((m) => (
         <Badge key={m.t} tone={m.tone}>
           {m.t}
@@ -313,7 +351,11 @@ function useAction() {
   return { pending, run };
 }
 
-function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }: { p: Person; monday: string; last: number; today: string; rule: PauseRule; write: boolean; onAdd: (date: string) => void; drivers: string[]; trucks: string[] }) {
+/** Une journée : le jour, la barre horaire, la durée et ses actions */
+const ROW = "grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 sm:grid-cols-[92px_minmax(0,1fr)_84px]";
+const ICON = "press grid h-10 w-10 place-items-center rounded-full hover:bg-(--track)";
+
+function Detail({ p, scale, color, monday, last, today, rule, write, onAdd, drivers, trucks }: { p: Person; scale: Scale; color: string; monday: string; last: number; today: string; rule: PauseRule; write: boolean; onAdd: (date: string) => void; drivers: string[]; trucks: string[] }) {
   const { pending, run } = useAction();
   const [ask, setAsk] = useState(false);
   const [text, setText] = useState("");
@@ -340,62 +382,79 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
     }
   };
   return (
-    <Card>
-      <CardHeader title={p.name} subtitle={`Semaine ${weekLabel(monday, last)}`} actions={<Badge tone={STATE[state].tone}>{STATE[state].label}</Badge>} />
+    <section className={PANEL}>
+      <PanelHead title={p.name} note={`Semaine ${weekLabel(monday, last)}`}>
+        <div className="flex items-center gap-3">
+          <Badge tone={STATE[state].tone}>{STATE[state].label}</Badge>
+          <p className="tabular text-2xl leading-none font-semibold">{fmtDur(sum(p.days))}</p>
+        </div>
+      </PanelHead>
       {rows.length ? (
-        <ul className="divide-y divide-line border-y border-line">
-          {rows.map(({ date, d }) => !d ? (
-            <li key={date} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-2 text-sm">
-              <div className="w-28 shrink-0 font-medium">
-                {dayName(date)} {Number(date.slice(8))}
-              </div>
-              <p className="flex-1 text-muted">Rien de saisi</p>
-              <Button size="sm" variant="ghost" className="-mr-2" onClick={() => onAdd(date)} aria-label={`Ajouter ${dayLong(date)}`}>
-                <Plus className="h-3.5 w-3.5" /> Ajouter
-              </Button>
-            </li>
-          ) : (
-            <li key={d.date} className="flex flex-wrap items-start gap-x-6 gap-y-1 px-5 py-3 text-sm">
-              <div className="w-28 shrink-0 font-medium">
-                {dayName(d.date)} {Number(d.date.slice(8))}
-              </div>
-              <div className="min-w-44 flex-1">
-                <p>
-                  <span className="tabular">
-                    {fmtDur(d.start_min)}
-                    {d.end_min != null && ` à ${fmtDur(d.end_min)}`}
-                  </span>
-                  <span className="text-muted">, {d.pause_min ? `pause ${d.pause_min} min` : "sans pause"}</span>
+        <>
+          {p.days.length > 0 && (
+            <div className={cn("hidden sm:grid", ROW)}>
+              <span />
+              <Axis scale={scale} />
+            </div>
+          )}
+          <ul>
+            {rows.map(({ date, d }) => (
+              <li key={date} className={cn("grid border-t border-(--track) py-3 text-sm", ROW, !d && "items-center py-1.5")}>
+                <p className="font-semibold max-sm:self-center">
+                  {dayName(date)} {Number(date.slice(8))}
                 </p>
-                <p className="break-words text-muted">{[d.driver, d.truck, d.tour && `tournée ${d.tour}`].filter(Boolean).join(", ")}</p>
-                {d.added_by && <p className="text-violet">Ajoutée par {d.added_by}</p>}
-                {d.fixes.map((f, i) => (
-                  <p key={i} className="text-violet">
-                    {fixText(f)}
-                  </p>
-                ))}
-                <Marks list={marks(d, today, rule)} />
-              </div>
-              <div className="ml-auto grid justify-items-end gap-1">
-                <p className="tabular font-medium">{d.end_min == null ? "–" : fmtDur(workOf(d))}</p>
-                {write && (
-                  <div className="-mr-2 flex">
-                    <Button size="sm" variant="ghost" onClick={() => setEdit(d)} aria-label={`Modifier ${dayLong(d.date)}`}>
-                      <Pencil className="h-3.5 w-3.5" /> Modifier
-                    </Button>
-                    <Button size="sm" variant="ghost" className="text-bad" onClick={() => setDrop(d)} aria-label={`Supprimer ${dayLong(d.date)}`}>
-                      <Trash2 className="h-3.5 w-3.5" /> Supprimer
-                    </Button>
+                {d ? (
+                  <div className="min-w-0 max-sm:order-last max-sm:col-span-full">
+                    <DayBar d={d} scale={scale} color={color} className="mt-[5px] mb-2 h-2.5" />
+                    <p>
+                      <span className="tabular font-medium">
+                        {d.end_min == null ? `Depuis ${fmtDur(d.start_min)}` : `${fmtDur(d.start_min)} à ${fmtDur(d.end_min)}`}
+                      </span>
+                      <span className="text-muted">{d.pause_min ? `, pause ${d.pause_min} min` : d.end_min == null ? "" : ", sans pause"}</span>
+                    </p>
+                    <p className="break-words text-muted">{[d.driver, d.truck, d.tour && `tournée ${d.tour}`].filter(Boolean).join(", ")}</p>
+                    {d.added_by && <p className="text-violet">Ajoutée par {d.added_by}</p>}
+                    {d.fixes.map((f, i) => (
+                      <p key={i} className="text-violet">
+                        {fixText(f)}
+                      </p>
+                    ))}
+                    <Marks list={marks(d, today, rule)} />
                   </div>
+                ) : (
+                  <p className="text-muted max-sm:hidden">Rien de saisi</p>
                 )}
-              </div>
-            </li>
-          ))}
-        </ul>
+                <div className="flex items-center justify-end gap-1 sm:flex-col sm:items-end sm:justify-start">
+                  {d ? (
+                    <>
+                      <p className="tabular text-base leading-tight font-semibold">{d.end_min == null ? "–" : fmtDur(workOf(d))}</p>
+                      {write && (
+                        <div className="-mr-2 flex">
+                          <button type="button" className={ICON} onClick={() => setEdit(d)} title="Modifier" aria-label={`Modifier ${dayLong(d.date)}`}>
+                            <Pencil className="h-4 w-4" />
+                            <span className="sr-only">Modifier</span>
+                          </button>
+                          <button type="button" className={cn(ICON, "text-bad")} onClick={() => setDrop(d)} title="Supprimer" aria-label={`Supprimer ${dayLong(d.date)}`}>
+                            <Trash2 className="h-4 w-4" />
+                            <span className="sr-only">Supprimer</span>
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <Button size="sm" variant="ghost" className="-mr-2" onClick={() => onAdd(date)} aria-label={`Ajouter ${dayLong(date)}`}>
+                      <Plus className="h-3.5 w-3.5" /> Ajouter
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
-        <p className="border-y border-line px-5 py-6 text-sm text-muted">Aucune heure saisie cette semaine.</p>
+        <p className="border-t border-(--track) pt-4 text-sm text-muted">Aucune heure saisie cette semaine.</p>
       )}
-      <div className="grid gap-4 px-5 py-4">
+      <div className="mt-4 grid gap-4">
         {w?.ask && (
           <div className="rounded-xl bg-bad/10 px-4 py-3 text-sm">
             <p className="font-medium text-bad">Correction demandée{w.ask_by ? ` par ${w.ask_by}` : ""}</p>
@@ -478,7 +537,7 @@ function Detail({ p, monday, last, today, rule, write, onAdd, drivers, trucks }:
           <Textarea name="ask" value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder="Exemple : vérifie ta pause de mardi" autoFocus />
         </Field>
       </Dialog>
-    </Card>
+    </section>
   );
 }
 
@@ -619,9 +678,9 @@ function Access({ p }: { p: Person }) {
     }
   };
   return (
-    <Card>
-      <CardHeader title={`Accès de ${p.name}`} subtitle={cut ? "Coupé : son lien ne s'ouvre plus" : !p.current ? "Ne fait plus partie des aides-chauffeurs : son lien ne s'ouvre plus" : !p.link ? "Aucun lien envoyé pour l'instant" : p.pin ? "Lien actif, code choisi" : "Lien créé, code pas encore choisi"} />
-      <div className="grid gap-2 px-5 pb-5">
+    <section className={PANEL}>
+      <PanelHead title={`Accès de ${p.name}`} note={cut ? "Coupé : son lien ne s'ouvre plus" : !p.current ? "Ne fait plus partie des aides-chauffeurs : son lien ne s'ouvre plus" : !p.link ? "Aucun lien envoyé pour l'instant" : p.pin ? "Lien actif, code choisi" : "Lien créé, code pas encore choisi"} />
+      <div className="grid gap-2">
         {p.seen && <p className="mb-1 text-[13px] text-muted">Dernière ouverture le {when(p.seen)}</p>}
         {p.pin && p.current && !cut && <p className={cn("mb-1 text-[13px]", p.push ? "text-muted" : "text-warn")}>{p.push ? "Rappel du vendredi activé sur son téléphone" : "Rappel du vendredi pas encore activé sur son téléphone"}</p>}
         {p.current && !cut && (
@@ -646,6 +705,6 @@ function Access({ p }: { p: Person }) {
           </Button>
         )}
       </div>
-    </Card>
+    </section>
   );
 }

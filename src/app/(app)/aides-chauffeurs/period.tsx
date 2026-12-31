@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, Empty } from "@/components/ui/card";
+import { Empty } from "@/components/ui/card";
 import { Kpi } from "@/components/ui/kpi";
 import { PageHeader } from "@/components/ui/page-header";
 import { dayName, fixText, flagsOf, mondayOf, rangeLabel, weekLabel, weekState, workOf, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
@@ -14,6 +14,7 @@ import { fmtDur } from "@/lib/domain/worktime";
 import { buildPeriodWorkbook } from "@/lib/exports/aides";
 import { downloadWorkbook } from "@/lib/exports/workbook";
 import { cn, plural } from "@/lib/utils";
+import { Axis, DayBar, PANEL, PanelHead, scaleOf } from "./charts";
 import { checksDetail, daysDetail, hoursDetail, weekRow } from "./details";
 import { PeriodPicker } from "./picker";
 import { keepPerson, Marks, marks, STATE, sum, type DeskDay } from "./view";
@@ -43,6 +44,7 @@ export function PeriodView({ people, from, to, today, rule, selected }: { people
   const weeks = people.flatMap((q) => weeksOf(q).map((m) => stateOf(q, m)));
   const ok = weeks.filter((s) => s === "ok").length;
   const label = rangeLabel(from, to);
+  const scale = scaleOf(p?.days || []);
   const openDay = (id: string, date: string) => ({ href: `/aides-chauffeurs?semaine=${mondayOf(date)}&aide=${id}` });
   const excel = async () => {
     setBusy(true);
@@ -67,31 +69,33 @@ export function PeriodView({ people, from, to, today, rule, selected }: { people
           </Button>
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <p className="min-w-0 pr-1 font-medium">Période {label}</p>
+      <div className="mb-3.5 flex flex-wrap items-center gap-2">
+        <p className="glass min-w-0 !rounded-full px-4 py-2.5 text-[15px] font-semibold">Période {label}</p>
         <Link className="inline-flex min-h-10 items-center gap-1 px-2 text-sm text-brand hover:underline" href={`/aides-chauffeurs${p ? `?aide=${p.id}` : ""}`}>
           <ChevronLeft className="h-4 w-4" /> Vue par semaine
         </Link>
         <PeriodPicker today={today} from={from} to={to} aide={p?.id} />
       </div>
       {!p ? (
-        <Card>
+        <section className={PANEL}>
           <Empty icon={<UsersRound className="h-5 w-5" />} title="Aucun aide-chauffeur">
             Aucun aide-chauffeur n&apos;a d&apos;heures sur cette période.
           </Empty>
-        </Card>
+        </section>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi index={0} label="Heures de la période" value={sum(all)} format={fmtDur} sub={done ? `${fmtDur(Math.round(sum(all) / done))} par jour en moyenne` : "aucune journée terminée"} detail={() => (hoursDetail(people, openDay))} />
-            <Kpi index={1} label="Journées saisies" value={all.length} sub={`${worked} sur ${people.length} aides`} detail={() => (daysDetail(people, today, openDay))} />
-            <Kpi index={2} label="Semaines validées" value={ok} sub={`sur ${plural(weeks.length, "semaine travaillée", "semaines travaillées")}`} detail={() => ({ rows: people.flatMap((q) => weeksOf(q).map((m) => weekRow(q, m, STATE[stateOf(q, m)], q.days.filter((d) => mondayOf(d.date) === m)))), one: "semaine" })} atZero />
-            <Kpi index={3} label="Points à vérifier" value={forgotten + flagged} tone={forgotten ? "bad" : flagged ? "warn" : "ink"} sub={[forgotten && plural(forgotten, "fin oubliée", "fins oubliées"), flagged && `${flagged} pour la pause ou la durée`].filter(Boolean).join(", ") || "rien à signaler"} detail={() => (checksDetail(people, today, rule, openDay))} />
+          <div className="mb-3.5 grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
+            <Kpi glass index={0} label="Heures de la période" value={sum(all)} format={fmtDur} sub={done ? `${fmtDur(Math.round(sum(all) / done))} par jour en moyenne` : "aucune journée terminée"} detail={() => (hoursDetail(people, openDay))} />
+            <Kpi glass index={1} label="Journées saisies" value={all.length} sub={`${worked} sur ${people.length} aides`} detail={() => (daysDetail(people, today, openDay))} />
+            <Kpi glass index={2} label="Semaines validées" value={ok} sub={`sur ${plural(weeks.length, "semaine travaillée", "semaines travaillées")}`} detail={() => ({ rows: people.flatMap((q) => weeksOf(q).map((m) => weekRow(q, m, STATE[stateOf(q, m)], q.days.filter((d) => mondayOf(d.date) === m)))), one: "semaine" })} atZero />
+            <Kpi glass index={3} label="Points à vérifier" value={forgotten + flagged} tone={forgotten ? "bad" : flagged ? "warn" : "ink"} sub={[forgotten && plural(forgotten, "fin oubliée", "fins oubliées"), flagged && `${flagged} pour la pause ou la durée`].filter(Boolean).join(", ") || "rien à signaler"} detail={() => (checksDetail(people, today, rule, openDay))} />
           </div>
-          <Card className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <section className={PANEL}>
+            <PanelHead title="L'équipe sur la période" note="Une ligne ouvre les journées de la personne, juste en dessous" />
+            <div className="-mx-2 overflow-x-auto">
+            <table className="w-full border-separate border-spacing-x-0 border-spacing-y-1 text-sm">
               <thead>
-                <tr className="border-b border-line bg-surface-2/50 text-left text-[13px] text-muted">
+                <tr className="text-left text-[13px] text-muted">
                   <th className="px-4 py-2.5 font-medium">Aide-chauffeur</th>
                   <th className="px-3 py-2.5 text-right font-medium">Jours</th>
                   <th className="hidden px-3 py-2.5 text-right font-medium md:table-cell">Moyenne par jour</th>
@@ -105,9 +109,9 @@ export function PeriodView({ people, from, to, today, rule, selected }: { people
                   const n = q.days.filter((d) => d.end_min != null).length;
                   const w = weeksOf(q);
                   return (
-                    <tr key={q.id} onClick={() => pick(q.id)} className={cn("cursor-pointer border-b border-line last:border-0", q.id === p.id ? "bg-brand/5" : "hover:bg-surface-2/50")}>
-                      <td className="px-4 py-3">
-                        <button type="button" aria-pressed={q.id === p.id} className="text-left font-medium">
+                    <tr key={q.id} onClick={() => pick(q.id)} className={cn("cursor-pointer", q.id === p.id ? "[&>td]:bg-(--track)" : "hover:[&>td]:bg-(--tile)")}>
+                      <td className="rounded-l-2xl px-4 py-3">
+                        <button type="button" aria-pressed={q.id === p.id} className="text-left font-semibold">
                           {q.name}
                         </button>
                       </td>
@@ -115,37 +119,43 @@ export function PeriodView({ people, from, to, today, rule, selected }: { people
                       <td className="tabular hidden px-3 py-3 text-right md:table-cell">{n ? fmtDur(Math.round(sum(q.days) / n)) : "–"}</td>
                       <td className="tabular hidden px-3 py-3 text-right md:table-cell">{fmtDur(q.days.reduce((s, d) => s + d.pause_min, 0))}</td>
                       <td className="tabular hidden px-3 py-3 text-right md:table-cell">{w.length ? `${w.filter((m) => stateOf(q, m) === "ok").length} sur ${w.length}` : "–"}</td>
-                      <td className="tabular px-4 py-3 text-right font-medium">{fmtDur(sum(q.days))}</td>
+                      <td className="tabular rounded-r-2xl px-4 py-3 text-right text-base font-semibold">{fmtDur(sum(q.days))}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </Card>
-          <Card className="mt-4">
-            <CardHeader title={p.name} subtitle={`${plural(p.days.length, "journée", "journées")}, ${fmtDur(sum(p.days))} ${label}`} />
-            {!p.days.length && <p className="border-t border-line px-5 py-6 text-sm text-muted">Aucune heure saisie sur cette période.</p>}
+            </div>
+          </section>
+          <section className={cn(PANEL, "mt-3.5")}>
+            <PanelHead title={p.name} note={`${plural(p.days.length, "journée", "journées")}, ${fmtDur(sum(p.days))} ${label}`} />
+            {!p.days.length && <p className="border-t border-(--track) pt-4 text-sm text-muted">Aucune heure saisie sur cette période.</p>}
             {weeksOf(p)
               .reverse()
-              .map((m) => {
+              .map((m, i) => {
                 const days = p.days.filter((d) => mondayOf(d.date) === m);
                 const s = STATE[stateOf(p, m)];
                 return (
-                  <section key={m} className="border-t border-line">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-surface-2/50 px-5 py-2 text-sm">
+                  <section key={m} className="mt-3 first-of-type:mt-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-(--tile) px-4 py-1.5 text-sm">
                       <Link className="inline-flex min-h-9 items-center font-medium text-brand hover:underline" href={`/aides-chauffeurs?semaine=${m}&aide=${p.id}`}>
                         Semaine {weekLabel(m)}
                       </Link>
                       <Badge tone={s.tone}>{s.label}</Badge>
                       <span className="tabular ml-auto font-medium">{fmtDur(sum(days))}</span>
                     </div>
-                    <ul className="divide-y divide-line">
+                    <div className={cn("mt-3 hidden grid-cols-[92px_minmax(0,1fr)_84px] gap-x-4 px-4", !i && "sm:grid")}>
+                      <span />
+                      <Axis scale={scale} />
+                    </div>
+                    <ul>
                       {days.map((d) => (
-                        <li key={d.date} className="flex flex-wrap items-start gap-x-6 gap-y-1 px-5 py-2.5 text-sm">
-                          <p className="w-28 shrink-0 font-medium">
+                        <li key={d.date} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 border-b border-(--track) px-4 py-2.5 text-sm last:border-b-0 sm:grid-cols-[92px_minmax(0,1fr)_84px]">
+                          <p className="font-semibold">
                             {dayName(d.date)} {Number(d.date.slice(8))}
                           </p>
-                          <div className="min-w-44 flex-1">
+                          <div className="min-w-0 max-sm:order-last max-sm:col-span-full">
+                            <DayBar d={d} scale={scale} color="var(--s1)" className="mt-[5px] mb-2 h-2" />
                             <p>
                               <span className="tabular">
                                 {fmtDur(d.start_min)}
@@ -162,14 +172,14 @@ export function PeriodView({ people, from, to, today, rule, selected }: { people
                             ))}
                             <Marks list={marks(d, today, rule)} />
                           </div>
-                          <p className="tabular ml-auto font-medium">{d.end_min == null ? "–" : fmtDur(workOf(d))}</p>
+                          <p className="tabular text-right font-semibold">{d.end_min == null ? "–" : fmtDur(workOf(d))}</p>
                         </li>
                       ))}
                     </ul>
                   </section>
                 );
               })}
-          </Card>
+          </section>
         </>
       )}
     </>

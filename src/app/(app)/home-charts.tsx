@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /* Petits graphiques de l'accueil. Dessin seul : le chiffre et son libellé sont toujours écrits à côté. */
@@ -129,6 +130,8 @@ export interface Col {
   on?: boolean;
   text?: string;
   title: string;
+  /** Page ouverte par la colonne */
+  href?: string;
 }
 /** Colonnes, chiffre au-dessus. Une limite éventuelle est tracée en pointillés. */
 export function Columns({ data, limit }: { data: Col[]; limit?: { value: number; label: string } }) {
@@ -150,6 +153,7 @@ export function Columns({ data, limit }: { data: Col[]; limit?: { value: number;
                 {!!d.extra && <i className="min-h-0 w-full rounded-t-md rounded-b-[3px] border border-dashed border-muted" style={{ flex: d.extra }} />}
                 <b className="tabular absolute inset-x-0 bottom-full pb-0.5 text-center text-xs font-semibold whitespace-nowrap">{d.text ?? (d.value + (d.extra || 0) || "")}</b>
               </div>
+              {d.href && <Link href={d.href} aria-label={d.title} className="absolute -inset-x-0.5 -top-6 -bottom-1 rounded-lg hover:bg-(--tile)" />}
             </div>
           ))}
         </div>

@@ -32,6 +32,7 @@ export function Kpi({
   href,
   detail,
   atZero = false,
+  glass = false,
   index = 0,
   children,
 }: {
@@ -49,6 +50,8 @@ export function Kpi({
   detail?: () => KpiDetail;
   /** Le détail a un intérêt même quand le chiffre vaut 0 */
   atZero?: boolean;
+  /** Carte du nouveau style : verre, dessin calé en bas */
+  glass?: boolean;
   index?: number;
   children?: React.ReactNode;
 }) {
@@ -62,15 +65,15 @@ export function Kpi({
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.05 * index, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className={cn("group relative h-full overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-card transition-colors", (href || opens) && "cursor-pointer hover:border-ink/25")}
+      className={cn("group relative h-full transition-colors", glass ? "glass flex flex-col p-4 sm:p-5" : "overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-card", (href || opens) && "cursor-pointer hover:border-ink/25")}
     >
       <p className={cn("text-[13px] text-muted", (href || opens) && "pr-6")}>{label}</p>
       {(href || opens) && <ArrowUpRight className="absolute top-4 right-4 h-4 w-4 text-muted transition-colors group-hover:text-ink" aria-hidden />}
-      <p className={cn("tabular mt-2 text-[32px] leading-none font-medium", color)}>
+      <p className={cn("tabular mt-2 leading-none font-medium", glass ? "text-[26px] sm:text-[34px]" : "text-[32px]", color)}>
         {value == null ? "–" : <CountUp value={value} decimals={decimals} suffix={suffix} format={format} />}
       </p>
       {sub && <div className="mt-2 text-[13px] text-muted">{sub}</div>}
-      {children}
+      {glass && children ? <div className="mt-auto pt-3 max-sm:hidden">{children}</div> : children}
       {opens && <button type="button" aria-haspopup="dialog" aria-label={`${label} : voir le détail`} onClick={() => setOpen(true)} className="absolute inset-0 cursor-pointer rounded-2xl focus-visible:outline-offset-[-3px]" />}
     </motion.div>
   );
