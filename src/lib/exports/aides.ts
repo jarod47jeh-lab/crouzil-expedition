@@ -1,5 +1,6 @@
 /* Heures des aides-chauffeurs : classeur de la semaine, et fiche PDF qui reprend la feuille papier. */
-import { dayName, fixText, flagsOf, shift, weekLabel, weekState, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
+import { dayName, fixText, flagsOf, onPaper, shift, weekLabel, weekState, workOf, type HelperDay, type HelperWeek, type PauseRule } from "@/lib/domain/aides";
+import { COLUMNS } from "@/lib/domain/aides-import";
 import { fmtDate } from "@/lib/domain/dates";
 import { fmtDur } from "@/lib/domain/worktime";
 import type { Cell, Sheet } from "./workbook";
@@ -32,7 +33,7 @@ export function buildHelpersWorkbook(people: Row[], monday: string, rule: PauseR
       p.days.filter((d) => d.end_min == null).length,
       p.days.filter((d) => d.manual || d.fixes.length).length,
       LABEL[weekState(p.week, p.days)],
-      p.week?.signed_at ? local(p.week.signed_at) : "",
+      p.week?.signed_at ? local(p.week.signed_at) + (onPaper(p.week) ? " (papier)" : "") : "",
       p.week?.validated_at ? local(p.week.validated_at) : "",
       p.week?.validated_by_name,
     ]),
@@ -54,13 +55,22 @@ export function buildHelpersWorkbook(people: Row[], monday: string, rule: PauseR
         d.end_min == null ? "" : fmtDur(workOf(d)),
         d.end_min == null ? null : dec(workOf(d)),
         d.end_min == null ? "Journée non terminée" : flagsOf(d, rule).join(", "),
-        [d.manual ? "Saisie à la main" : "", ...d.fixes.map(fixText)].filter(Boolean).join(" ; "),
+        [d.added_by ? `Ajoutée par ${d.added_by}` : d.manual ? "Saisie à la main" : "", ...d.fixes.map(fixText)].filter(Boolean).join(" ; "),
       ]),
     ),
   ];
   return [
-    { name: "Indicateurs", rows: head, widths: [26, 16, 18, 18, 13, 22, 38, 20, 12, 12, 22] },
+    { name: "Indicateurs", rows: head, widths: [26, 16, 18, 18, 13, 22, 38, 20, 20, 12, 22] },
     { name: "Détail par jour", rows, freeze: 1 },
+  ];
+}
+
+/** Modèle d'import : une ligne par aide et par jour, il ne reste que les heures à remplir */
+export function buildHoursTemplate(people: { name: string }[], monday: string): Sheet[] {
+  const days = Array.from({ length: 5 }, (_, i) => shift(monday, i));
+  return [
+    { name: "Détail par jour", rows: [["Jour", ...COLUMNS], ...people.flatMap((p) => days.map((x): Cell[] => [dayName(x), p.name, day(x), "", "", "", "", "", ""]))], widths: [12, 26, 12, 12, 16, 22, 16, 16, 12], freeze: 1 },
+    { name: "Mode d'emploi", rows: [["Une ligne par aide-chauffeur et par jour. Une ligne sans heures est ignorée."], ["Heures : 5h45 ou 5:45. Pause : en minutes, 0 s'il n'y en a pas."], ["Le chauffeur est obligatoire. Le camion et le n° de tournée sont facultatifs."]], widths: [90] },
   ];
 }
 
@@ -123,7 +133,8 @@ export async function buildHelperPdf(p: Row, monday: string, last: number) {
     const im = doc.getImageProperties(w.signature);
     const k = Math.min((half - 8) / im.width, 20 / im.height);
     doc.addImage(w.signature, "PNG", M + 4, y + 15.5, im.width * k, im.height * k);
-  } else put("Pas encore signé", M + 4, y + 13, { size: 9, color: MUTED });
+  } else if (w?.signed_at) put(`${p.name}, signé sur la fiche papier le ${local(w.signed_at)}`, M + 4, y + 13, { size: 9, color: MUTED, width: half - 8 });
+  else put("Pas encore signé", M + 4, y + 13, { size: 9, color: MUTED });
   put(w?.validated_at ? `${w.validated_by_name}, validé dans l'Espace Expédition le ${local(w.validated_at)}` : "Pas encore validé", x2 + 4, y + 13, { size: 9, color: MUTED, width: half - 8 });
   return doc;
 }

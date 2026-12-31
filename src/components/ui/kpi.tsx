@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { cn, nf } from "@/lib/utils";
 
-export function CountUp({ value, decimals = 0, suffix = "" }: { value: number; decimals?: number; suffix?: string }) {
+export function CountUp({ value, decimals = 0, suffix = "", format }: { value: number; decimals?: number; suffix?: string; format?: (v: number) => string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
   const mv = useMotionValue(0);
-  const text = useTransform(mv, (v) => nf(v, decimals) + suffix);
+  const text = useTransform(mv, (v) => (format ? format(v) : nf(v, decimals) + suffix));
   useEffect(() => {
     if (!inView) return;
     const c = animate(mv, value, { duration: 0.9, ease: [0.22, 1, 0.36, 1] });
@@ -22,6 +22,7 @@ export function Kpi({
   value,
   decimals,
   suffix,
+  format,
   sub,
   tone = "ink",
   icon,
@@ -33,6 +34,8 @@ export function Kpi({
   value: number | null;
   decimals?: number;
   suffix?: string;
+  /** Écriture du chiffre, par exemple une durée */
+  format?: (v: number) => string;
   sub?: React.ReactNode;
   tone?: "ink" | "ok" | "warn" | "bad" | "info" | "brand" | "violet";
   icon?: React.ReactNode;
@@ -53,7 +56,7 @@ export function Kpi({
     >
       <p className="text-[13px] text-muted">{label}</p>
       <p className={cn("tabular mt-2 text-[32px] leading-none font-medium", color)}>
-        {value == null ? "–" : <CountUp value={value} decimals={decimals} suffix={suffix} />}
+        {value == null ? "–" : <CountUp value={value} decimals={decimals} suffix={suffix} format={format} />}
       </p>
       {sub && <div className="mt-2 text-[13px] text-muted">{sub}</div>}
       {children}

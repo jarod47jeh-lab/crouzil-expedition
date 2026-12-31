@@ -23,6 +23,7 @@ export function Bars({
   stacked,
   refLine,
   horizontal,
+  format,
 }: {
   data: Record<string, string | number>[];
   x: string;
@@ -31,23 +32,17 @@ export function Bars({
   stacked?: boolean;
   refLine?: { y: number; label: string };
   horizontal?: boolean;
+  /** Écriture des valeurs dans l'infobulle */
+  format?: (v: number) => string;
 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 8, right: 8, bottom: 0, left: horizontal ? 8 : -18 }}>
         <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={!!horizontal} horizontal={!horizontal} />
-        {horizontal ? (
-          <>
-            <XAxis type="number" tick={axis} axisLine={false} tickLine={false} allowDecimals={false} />
-            <YAxis type="category" dataKey={x} tick={axis} axisLine={false} tickLine={false} width={140} />
-          </>
-        ) : (
-          <>
-            <XAxis dataKey={x} tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-            <YAxis tick={axis} axisLine={false} tickLine={false} allowDecimals={false} />
-          </>
-        )}
-        <Tooltip {...tooltipStyle} formatter={(v: number) => nf(v, 1)} />
+        {/* pas de fragment ici : Recharts 2 ne voit pas les axes qu'il contient avec React 19 */}
+        {horizontal ? <XAxis type="number" tick={axis} axisLine={false} tickLine={false} allowDecimals={false} /> : <XAxis dataKey={x} tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />}
+        {horizontal ? <YAxis type="category" dataKey={x} tick={axis} axisLine={false} tickLine={false} width={140} /> : <YAxis tick={axis} axisLine={false} tickLine={false} allowDecimals={false} />}
+        <Tooltip {...tooltipStyle} formatter={(v: number) => (format ? format(v) : nf(v, 1))} />
         {refLine && <ReferenceLine y={refLine.y} stroke="var(--bad)" strokeDasharray="5 4" label={{ value: refLine.label, fill: "var(--bad)", fontSize: 11, position: "insideTopRight" }} />}
         {series.map((s, i) => (
           <Bar
@@ -175,7 +170,7 @@ export function Gauge({ value, target, size = 150 }: { value: number | null; tar
 }
 
 /** Classement en barres horizontales (top clients, types, véhicules…) */
-export function RankBars({ data, color, unit = "" }: { data: { k: string; v: number; href?: string }[]; color: string; unit?: string }) {
+export function RankBars({ data, color, unit = "", format }: { data: { k: string; v: number; href?: string }[]; color: string; unit?: string; format?: (v: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.v));
   return (
     <ul className="grid gap-2.5">
@@ -184,8 +179,7 @@ export function RankBars({ data, color, unit = "" }: { data: { k: string; v: num
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="min-w-0 truncate">{d.href ? <a href={d.href} className="hover:text-brand">{d.k}</a> : d.k}</span>
             <span className="tabular shrink-0 font-semibold">
-              {nf(d.v)}
-              {unit}
+              {format ? format(d.v) : nf(d.v) + unit}
             </span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-surface-2">

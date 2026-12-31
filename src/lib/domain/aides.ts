@@ -19,10 +19,13 @@ export interface HelperDay {
   late: boolean;
   /** by : corrigée par le bureau, et par qui */
   fixes: { f: FixField; from: number; to: number; by?: string }[];
+  /** Créée par le bureau, et par qui (lu par l'Espace Expédition seulement) */
+  added_by?: string | null;
 }
 export interface HelperWeek {
   monday: string;
   signed_at: string | null;
+  /** Vide alors que signed_at est rempli : signée sur la fiche papier */
   signature: string | null;
   ask: string | null;
   ask_by: string | null;
@@ -80,6 +83,9 @@ export const workOf = (d: HelperDay, now = d.start_min) => {
 };
 /** Total de la semaine, ou null si une journée n'est pas terminée ou si rien n'est saisi */
 export const weekTotal = (days: HelperDay[]) => (days.length && days.every((d) => d.end_min != null) ? days.reduce((n, d) => n + workOf(d), 0) : null);
+/** Heures terminées des n dernières semaines, jusqu'à celle de monday */
+export const weekHistory = (days: HelperDay[], monday: string, n: number) =>
+  Array.from({ length: n }, (_, i) => shift(monday, (i - n + 1) * 7)).map((m) => ({ monday: m, min: days.reduce((s, d) => s + (d.end_min != null && mondayOf(d.date) === m ? workOf(d) : 0), 0) }));
 export const flagsOf = (d: HelperDay, r: PauseRule) => {
   if (d.end_min == null) return [];
   const out: string[] = [];
@@ -92,6 +98,7 @@ export const fixText = (x: HelperDay["fixes"][number]) => {
   const v = (n: number) => (x.f === "pause_min" ? (n ? `${n} min` : "aucune") : fmtDur(n));
   return `${FIX[x.f]} : ${v(x.from)} remplacé par ${v(x.to)}${x.by ? ` (${x.by})` : ""}`;
 };
+export const onPaper = (w: HelperWeek | undefined) => !!w?.signed_at && !w.signature;
 export const weekState = (w: HelperWeek | undefined, days: HelperDay[]) =>
   w?.validated_at ? "ok" : w?.ask ? "ask" : w?.signed_at ? "todo" : days.length ? "open" : "none";
 
